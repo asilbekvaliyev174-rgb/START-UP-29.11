@@ -9,12 +9,14 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -66,6 +68,16 @@ gateway_app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+gateway_app.add_middleware(GZipMiddleware, minimum_size=500)
+
+
+@gateway_app.middleware("http")
+async def add_process_time_header(request: Request, call_next):
+    t0 = time.perf_counter()
+    resp = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    resp.headers["X-Process-Time-Ms"] = str(elapsed_ms)
+    return resp
 
 cache = SmartTTLCache(default_ttl_seconds=600)
 job_manager = AsyncJobManager()

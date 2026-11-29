@@ -20,9 +20,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
   const t = DICTIONARIES[locale];
   return (
     <LocaleContext.Provider value={{ locale, setLocale, t }}>
-      <div dir={t.dir} className="min-h-screen bg-[#06110d] text-emerald-50">
-        {children}
-      </div>
+      <div dir={t.dir}>{children}</div>
     </LocaleContext.Provider>
   );
 }

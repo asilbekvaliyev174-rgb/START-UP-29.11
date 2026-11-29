@@ -11,16 +11,17 @@ import {
 import { buildParcelGeoJSON, computeAreaHectares, GpsPoint } from "./src/utils/geoMath";
 import { enqueueOfflineAction, flushOfflineQueue } from "./src/services/offlineSync";
 
-type BottomTab = "map" | "voice" | "finance" | "market";
+type BottomTab = "dala" | "kassa" | "voice" | "subsidiya" | "bozor";
 const GATEWAY_URL = "http://localhost:8080";
 
 export default function AgroOSMobileApp() {
   const [tab, setTab] = useState<BottomTab>("voice");
+  const [daylight, setDaylight] = useState(false); // High-Contrast Sunlight Mode
   const [voiceText, setVoiceText] = useState(
     "Bugun 5-konturga 300 kg selitra sepildi, 1.5 mln so'm ketdi"
   );
-  const [statusMsg, setStatusMsg] = useState("Oflayn-First rejim tayyor (Gateway: 8080)");
-  const [gpsPoints, setGpsPoints] = useState<GpsPoint[]>([
+  const [statusMsg, setStatusMsg] = useState("Tayyor — 1 tugma bosib gapiring");
+  const [gpsPoints] = useState<GpsPoint[]>([
     { lat: 40.3864, lon: 71.7864, timestamp: Date.now() },
     { lat: 40.3864, lon: 71.7924, timestamp: Date.now() + 1000 },
     { lat: 40.391, lon: 71.7924, timestamp: Date.now() + 2000 },
@@ -30,8 +31,13 @@ export default function AgroOSMobileApp() {
   const areaHa = computeAreaHectares(gpsPoints);
   const geoJson = buildParcelGeoJSON("UZ-OLTIARIQ-05", gpsPoints);
 
-  async function callGatewayOrQueue(endpoint: string, payload: Record<string, unknown>) {
-    setStatusMsg("Gateway orqali yuborilmoqda...");
+  const bg = daylight ? "#FFFFFF" : "#090B0E";
+  const cardBg = daylight ? "#F3F4F6" : "#111418";
+  const ink = daylight ? "#000000" : "#F3F5F7";
+  const border = daylight ? "#000000" : "#232830";
+
+  async function sendOrQueue(endpoint: string, payload: Record<string, unknown>) {
+    setStatusMsg("Yuborilmoqda...");
     try {
       const res = await fetch(`${GATEWAY_URL}${endpoint}`, {
         method: "POST",
@@ -39,29 +45,41 @@ export default function AgroOSMobileApp() {
         body: JSON.stringify(payload),
       });
       const json = await res.json();
-      setStatusMsg(JSON.stringify(json.data || json, null, 2).slice(0, 480));
+      setStatusMsg(JSON.stringify(json.data || json, null, 2).slice(0, 360));
     } catch {
-      const qLen = await enqueueOfflineAction(endpoint, payload);
-      setStatusMsg(`Internet yo'q — oflayn navbatga saqlandi (${qLen} ta yozuv).`);
+      const n = await enqueueOfflineAction(endpoint, payload);
+      setStatusMsg(`Oflayn saqlandi (${n} ta yozuv). Internet chiqqanda avtomatik yuboriladi.`);
     }
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.badge}>TERRA-MIND AI • ANDROID & iOS</Text>
-      <Text style={styles.title}>AGRO-OS Fermer Ilovasi</Text>
+    <SafeAreaView style={[styles.root, { backgroundColor: bg }]}>
+      <View style={styles.topRow}>
+        <View>
+          <Text style={styles.kicker}>TERRA-MIND AI • MOBILE</Text>
+          <Text style={[styles.heading, { color: ink }]}>Oltiariq 5-kontur</Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => setDaylight((v) => !v)}
+          style={[styles.dayBtn, { borderColor: border }]}
+        >
+          <Text style={[styles.dayBtnText, { color: ink }]}>
+            {daylight ? "🌙 Tungi" : "☀️ Quyosh"}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-      <ScrollView style={styles.body}>
-        {tab === "map" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>1. Xarita & Offline GPS Trekker</Text>
-            <Text style={styles.metric}>Maydon: {areaHa} ga • Nuqtalar: {gpsPoints.length}</Text>
+      <ScrollView style={styles.content}>
+        {tab === "dala" && (
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.cardLabel, { color: ink }]}>Dala Maydoni (Offline GPS)</Text>
+            <Text style={styles.bigNum}>{areaHa} ga</Text>
             <TouchableOpacity
-              style={styles.btn}
+              style={styles.cta}
               onPress={() =>
-                callGatewayOrQueue("/api/v1/deeptech/full-council", {
+                sendOrQueue("/api/v1/deeptech/full-council", {
                   parcel_id: "UZ-OLTIARIQ-05",
-                  region: "Fergana Valley",
+                  region: "Fergana",
                   lat: 40.3864,
                   lon: 71.7864,
                   crop_type: "Winter Wheat",
@@ -71,39 +89,61 @@ export default function AgroOSMobileApp() {
                 })
               }
             >
-              <Text style={styles.btnText}>Sentinel-2 + Virtual IoT Tahlili</Text>
+              <Text style={styles.ctaText}>Sentinel-2 Holatini Tekshirish</Text>
             </TouchableOpacity>
-            <Text style={styles.code}>{JSON.stringify(geoJson, null, 2)}</Text>
+            <Text style={[styles.note, { color: ink }]}>{JSON.stringify(geoJson?.properties)}</Text>
+          </View>
+        )}
+
+        {tab === "kassa" && (
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.cardLabel, { color: ink }]}>Bugungi 1C Xarajatlar</Text>
+            <Text style={styles.bigNum}>2 000 000 so‘m</Text>
+            <TouchableOpacity
+              style={styles.cta}
+              onPress={async () => {
+                const r = await flushOfflineQueue();
+                setStatusMsg(`Sinxronlandi: ${r.synced}, Navbatda: ${r.remaining}`);
+              }}
+            >
+              <Text style={styles.ctaText}>Oflayn Kassani Sinxronlash</Text>
+            </TouchableOpacity>
           </View>
         )}
 
         {tab === "voice" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>2. Bir Tugma Ovozli AI & Kamera</Text>
-            <TextInput style={styles.input} multiline value={voiceText} onChangeText={setVoiceText} />
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.cardLabel, { color: ink }]}>Ovozli O‘zbekcha AI Yordamchi</Text>
+            <TextInput
+              style={[styles.input, { color: ink, borderColor: border }]}
+              multiline
+              value={voiceText}
+              onChangeText={setVoiceText}
+            />
             <TouchableOpacity
-              style={styles.btn}
+              style={styles.cta}
               onPress={() =>
-                callGatewayOrQueue("/api/v1/uz/voice-assistant", {
+                sendOrQueue("/api/v1/uz/voice-assistant", {
                   transcript_uz: voiceText,
                   district: "Oltiariq tumani",
-                  farm_name: "Oltiariq Zamin Bog'lari FX",
+                  farm_name: "Oltiariq Zamin FX",
                 })
               }
             >
-              <Text style={styles.btnText}>🎙 1C Jurnal + AI Agronomga Yuborish</Text>
+              <Text style={styles.ctaText}>🎙 1C Jurnal va AI Agronomga Yuborish</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        {tab === "finance" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>3. Kassa, 1C & 1-Klik Subsidiya</Text>
+        {tab === "subsidiya" && (
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.cardLabel, { color: ink }]}>Mavjud Davlat Subsidiyasi</Text>
+            <Text style={styles.bigNum}>775 mln so‘m</Text>
             <TouchableOpacity
-              style={styles.btn}
+              style={styles.cta}
               onPress={() =>
-                callGatewayOrQueue("/api/v1/uz/subsidy-autopilot", {
-                  farm_name: "Oltiariq Zamin Bog'lari FX",
+                sendOrQueue("/api/v1/uz/subsidy-autopilot", {
+                  farm_name: "Oltiariq Zamin FX",
                   inn: "309845112",
                   district: "Oltiariq tumani",
                   parcel_id: "UZ-OLTIARIQ-05",
@@ -112,86 +152,93 @@ export default function AgroOSMobileApp() {
                 })
               }
             >
-              <Text style={styles.btnText}>Davlat Subsidiyamni Tekshirish</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.btn, { marginTop: 10, backgroundColor: "#065f46" }]}
-              onPress={async () => {
-                const res = await flushOfflineQueue();
-                setStatusMsg(`Sinxronlandi: ${res.synced}, Navbatda: ${res.remaining}`);
-              }}
-            >
-              <Text style={[styles.btnText, { color: "#ecfdf5" }]}>Oflayn Navbatni Sinxronlash</Text>
+              <Text style={styles.ctaText}>1 Tugmada Ariza Tayyorlash</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        {tab === "market" && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>4. B2B Bozor & Kooperatsiya</Text>
+        {tab === "bozor" && (
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.cardLabel, { color: ink }]}>Kooperatsiya Chegirmasi</Text>
+            <Text style={styles.bigNum}>-15% ulgurji</Text>
             <TouchableOpacity
-              style={styles.btn}
+              style={styles.cta}
               onPress={() =>
-                callGatewayOrQueue("/api/v1/uz/cooperative/group-buy", {
+                sendOrQueue("/api/v1/uz/cooperative/group-buy", {
                   district: "Oltiariq tumani",
-                  product_name: "Ammiakli selitra",
+                  product_name: "Selitra",
                   retail_price_uzs_per_ton: 4200000,
-                  farmer_orders: [
-                    { farm_name: "Oltiariq Zamin FX", tons: 18 },
-                    { farm_name: "Quva Baraka FX", tons: 26 },
-                  ],
+                  farmer_orders: [{ farm_name: "Oltiariq Zamin FX", tons: 44 }],
                 })
               }
             >
-              <Text style={styles.btnText}>Group-Buy Ulgurji Chegirmani Hisoblash</Text>
+              <Text style={styles.ctaText}>Buyurtmaga Qo‘shilish</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        <View style={[styles.card, { marginTop: 12 }]}>
-          <Text style={styles.status}>{statusMsg}</Text>
+        <View style={[styles.card, { backgroundColor: cardBg, borderColor: border, marginTop: 12 }]}>
+          <Text style={[styles.note, { color: ink }]}>{statusMsg}</Text>
         </View>
       </ScrollView>
 
-      {/* 4-Item Simple Bottom Navigation Bar */}
-      <View style={styles.bottomBar}>
+      {/* Apple HIG Thumb-Zone Bottom Bar: Dala | Kassa | [🎙 AI] | Subsidiya | Bozor */}
+      <View style={[styles.bottomBar, { backgroundColor: cardBg, borderColor: border }]}>
         {(
           [
-            ["map", "Xarita"],
-            ["voice", "Ovozli AI"],
-            ["finance", "Kassa"],
-            ["market", "Bozor"],
+            ["dala", "Dala"],
+            ["kassa", "Kassa"],
+            ["voice", "🎙 AI"],
+            ["subsidiya", "Subsidiya"],
+            ["bozor", "Bozor"],
           ] as const
-        ).map(([id, label]) => (
-          <TouchableOpacity
-            key={id}
-            onPress={() => setTab(id)}
-            style={[styles.navItem, tab === id && styles.navItemActive]}
-          >
-            <Text style={[styles.navText, tab === id && styles.navTextActive]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
+        ).map(([id, label]) => {
+          const isCenter = id === "voice";
+          const active = tab === id;
+          return (
+            <TouchableOpacity
+              key={id}
+              onPress={() => setTab(id)}
+              style={[
+                styles.navBtn,
+                isCenter && styles.centerMicBtn,
+                active && !isCenter && styles.navBtnActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.navText,
+                  { color: active || isCenter ? "#022C22" : ink },
+                ]}
+              >
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#06110d", padding: 16 },
-  badge: { color: "#34d399", fontSize: 11, fontWeight: "700", letterSpacing: 1.2 },
-  title: { color: "#ecfdf5", fontSize: 22, fontWeight: "800", marginTop: 4, marginBottom: 12 },
-  body: { flex: 1 },
-  card: { backgroundColor: "#062c22", borderRadius: 16, padding: 16 },
-  cardTitle: { color: "#ecfdf5", fontSize: 16, fontWeight: "700", marginBottom: 12 },
-  input: { backgroundColor: "#022c22", color: "#ecfdf5", borderRadius: 10, padding: 12, minHeight: 68, marginBottom: 12 },
-  btn: { backgroundColor: "#10b981", borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  btnText: { color: "#022c22", fontWeight: "800", fontSize: 13 },
-  metric: { color: "#34d399", fontWeight: "700", marginBottom: 10 },
-  code: { backgroundColor: "#021811", color: "#a7f3d0", fontSize: 11, padding: 10, borderRadius: 10, marginTop: 10 },
-  status: { color: "#d1fae5", fontSize: 12, lineHeight: 18 },
-  bottomBar: { flexDirection: "row", gap: 6, borderTopWidth: 1, borderTopColor: "#064e3b", paddingTop: 10 },
-  navItem: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: "center", backgroundColor: "#04221a" },
-  navItemActive: { backgroundColor: "#10b981" },
-  navText: { color: "#a7f3d0", fontSize: 12, fontWeight: "700" },
-  navTextActive: { color: "#022c22" },
+  root: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
+  topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
+  kicker: { color: "#10B981", fontSize: 11, fontWeight: "700", letterSpacing: 1.1 },
+  heading: { fontSize: 22, fontWeight: "800", marginTop: 2 },
+  dayBtn: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  dayBtnText: { fontSize: 12, fontWeight: "700" },
+  content: { flex: 1 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 18 },
+  cardLabel: { fontSize: 13, fontWeight: "600", opacity: 0.8 },
+  bigNum: { color: "#10B981", fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"], marginVertical: 10 },
+  input: { borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 72, marginVertical: 10, fontSize: 14 },
+  cta: { backgroundColor: "#10B981", borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  ctaText: { color: "#022C22", fontSize: 14, fontWeight: "800" },
+  note: { marginTop: 10, fontSize: 12, lineHeight: 18 },
+  bottomBar: { flexDirection: "row", alignItems: "center", gap: 6, borderTopWidth: 1, paddingVertical: 10 },
+  navBtn: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 10 },
+  navBtnActive: { backgroundColor: "#10B981" },
+  centerMicBtn: { backgroundColor: "#10B981", borderRadius: 24, paddingVertical: 14, marginTop: -14 },
+  navText: { fontSize: 11, fontWeight: "800" },
 });

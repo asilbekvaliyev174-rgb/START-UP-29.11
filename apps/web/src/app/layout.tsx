@@ -1,22 +1,28 @@
 import type { Metadata } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { LocaleProvider } from "@/components/LocaleProvider";
-import { Navbar } from "@/components/Navbar";
+import { Providers } from "@/components/Providers";
+import { AppShell } from "@/components/AppShell";
+
+const inter = Inter({ subsets: ["latin", "cyrillic"], variable: "--font-inter" });
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+});
 
 export const metadata: Metadata = {
-  title: "TERRA-MIND AI (AGRO-OS GLOBAL) — Geo-Financial Digital Twin",
+  title: "TERRA-MIND AI (AGRO-OS GLOBAL) — Geo-Financial Physical AI OS",
   description:
-    "Multi-tenant Global SaaS & GovTech Agriculture Operating System powered by NVIDIA Nemotron & ESA Sentinel-2",
+    "Precision Agriculture Operating System for Farmers, Ministries & Banks powered by NVIDIA Nemotron & Sentinel-2",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="uz">
+    <html lang="uz" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="antialiased">
-        <LocaleProvider>
-          <Navbar />
-          {children}
-        </LocaleProvider>
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
       </body>
     </html>
   );
