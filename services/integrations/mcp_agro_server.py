@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 for rel in ("services/ai-core", "services/integrations"):
@@ -23,7 +23,7 @@ from geo_engine import DigitalTwinStore  # noqa: E402
 from pyfao56_adapter import FAO56PhysicsAdapter  # noqa: E402
 from satellite_connector import fetch_agro_weather_et0  # noqa: E402
 
-mcp = FastMCP("TERRA-MIND AI (AGRO-OS GLOBAL) MCP Server")
+mcp = MCPServer("TERRA-MIND AI (AGRO-OS GLOBAL) MCP Server")
 _store = DigitalTwinStore()
 _fao = FAO56PhysicsAdapter()
 
