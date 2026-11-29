@@ -85,23 +85,35 @@ class OfflineAgroDesktopDB:
                 "SELECT tile_id, parcel_id, ndvi_local FROM drone_tiles_queue WHERE synced = FALSE"
             ).fetchall()
             synced_ids: list[str] = []
+            offline_pending: list[str] = []
             for tile_id, parcel_id, ndvi_local in rows:
-                resp = requests.post(
-                    f"{api_base.rstrip('/')}/api/v1/deeptech/full-council",
-                    json={
-                        "parcel_id": parcel_id,
-                        "area_ha": 50.0,
-                        "use_llm": False,
-                    },
-                    timeout=20,
-                )
-                if resp.ok:
-                    con.execute(
-                        "UPDATE drone_tiles_queue SET synced = TRUE WHERE tile_id = ?",
-                        [tile_id],
+                try:
+                    resp = requests.post(
+                        f"{api_base.rstrip('/')}/api/v1/deeptech/full-council",
+                        json={
+                            "parcel_id": parcel_id,
+                            "area_ha": 50.0,
+                            "use_llm": False,
+                        },
+                        timeout=10,
                     )
-                    synced_ids.append(tile_id)
-        return {"synced_tiles": synced_ids, "count": len(synced_ids)}
+                    if resp.ok:
+                        con.execute(
+                            "UPDATE drone_tiles_queue SET synced = TRUE WHERE tile_id = ?",
+                            [tile_id],
+                        )
+                        synced_ids.append(tile_id)
+                    else:
+                        offline_pending.append(tile_id)
+                except requests.RequestException:
+                    offline_pending.append(tile_id)
+        return {
+            "status": "SYNCED" if not offline_pending else "OFFLINE_QUEUED_FOR_RETRY",
+            "synced_tiles": synced_ids,
+            "pending_tiles": offline_pending,
+            "synced_count": len(synced_ids),
+            "pending_count": len(offline_pending),
+        }
 
 
 if __name__ == "__main__":
