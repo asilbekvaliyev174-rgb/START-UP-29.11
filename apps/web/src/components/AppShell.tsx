@@ -176,6 +176,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/ministry-demo"
+              className="hidden items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition lg:flex"
+              style={{
+                backgroundColor: "var(--accent-primary)",
+                color: "var(--accent-ink)",
+              }}
+            >
+              <Landmark className="h-3.5 w-3.5" />
+              <span>Vazirlik Taqdimoti (GovTech Demo)</span>
+            </Link>
             <CommandPalette />
 
             {/* 3-Mode Theme Switcher: Dark / Light / High-Contrast Daylight */}

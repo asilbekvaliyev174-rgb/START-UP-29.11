@@ -322,6 +322,92 @@ def gw_audit_log(tenant_id: str):
     return APIResponse(data=audit_trail.list_recent(tenant_id))
 
 
+# --- Uzbekistan Ministry of Agriculture & Ministry of Economy GovTech Modules ---
+INTEGRATIONS_DIR = ROOT_DIR / "services" / "integrations"
+if str(INTEGRATIONS_DIR) not in sys.path:
+    sys.path.insert(0, str(INTEGRATIONS_DIR))
+
+from uz_gov_connector import (  # noqa: E402
+    compute_formal_economy_incentive,
+    compute_national_food_balance,
+    compute_water_productivity_index,
+    generate_satellite_proof_of_subsidy,
+    get_uz_gov_systems_sync_status,
+)
+
+
+@gateway_app.get("/api/v1/govtech/uz-systems-status", response_model=APIResponse[dict[str, Any]])
+def gw_uz_systems_status():
+    return APIResponse(data=get_uz_gov_systems_sync_status())
+
+
+@gateway_app.post("/api/v1/govtech/proof-of-subsidy", response_model=APIResponse[dict[str, Any]])
+def gw_proof_of_subsidy(payload: dict[str, Any]):
+    return APIResponse(
+        data=generate_satellite_proof_of_subsidy(
+            farm_name=str(payload.get("farm_name", "Oltiariq Zamin Bog'lari FX")),
+            stir_inn=str(payload.get("stir_inn", "309845112")),
+            kadastr_id=str(payload.get("kadastr_id", "15:08:04:01:0042")),
+            area_ha=float(payload.get("area_ha", 50.0)),
+            subsidy_amount_uzs=float(payload.get("subsidy_amount_uzs", 500_000_000.0)),
+            ndvi_before=float(payload.get("ndvi_before", 0.21)),
+            ndvi_after=float(payload.get("ndvi_after", 0.54)),
+        )
+    )
+
+
+@gateway_app.get("/api/v1/govtech/food-balance", response_model=APIResponse[dict[str, Any]])
+def gw_food_balance(region: str = "Farg'ona viloyati"):
+    return APIResponse(data=compute_national_food_balance(region=region))
+
+
+@gateway_app.post("/api/v1/govtech/water-productivity", response_model=APIResponse[dict[str, Any]])
+def gw_water_productivity(payload: dict[str, Any]):
+    return APIResponse(
+        data=compute_water_productivity_index(
+            entity_name=str(payload.get("entity_name", "Oltiariq tumani (Farg'ona)")),
+            water_used_m3=float(payload.get("water_used_m3", 165_000.0)),
+            gross_crop_revenue_usd=float(payload.get("gross_crop_revenue_usd", 214_500.0)),
+            salinity_ec_dsm=float(payload.get("salinity_ec_dsm", 3.8)),
+        )
+    )
+
+
+@gateway_app.post("/api/v1/govtech/formal-incentive", response_model=APIResponse[dict[str, Any]])
+def gw_formal_incentive(payload: dict[str, Any]):
+    return APIResponse(
+        data=compute_formal_economy_incentive(
+            farm_name=str(payload.get("farm_name", "Oltiariq Zamin Bog'lari FX")),
+            formalized_1c_ratio_pct=float(payload.get("formalized_1c_ratio_pct", 88.0)),
+            official_workers_count=int(payload.get("official_workers_count", 18)),
+            base_credit_score=int(payload.get("base_credit_score", 627)),
+        )
+    )
+
+
+@gateway_app.get("/api/v1/govtech/ministry-demo-bundle", response_model=APIResponse[dict[str, Any]])
+def gw_ministry_demo_bundle():
+    """Single-call live Fergana showcase powering the Ministry Demo Mode screen."""
+    return APIResponse(
+        data={
+            "region": "Farg'ona viloyati — Oltiariq tumani (Pilot)",
+            "gov_systems_sync": get_uz_gov_systems_sync_status(),
+            "proof_of_subsidy": generate_satellite_proof_of_subsidy(
+                farm_name="Oltiariq Zamin Bog'lari FX",
+                stir_inn="309845112",
+                kadastr_id="15:08:04:01:0042",
+                area_ha=50.0,
+            ),
+            "food_balance": compute_national_food_balance("Farg'ona viloyati"),
+            "water_productivity": compute_water_productivity_index(),
+            "formal_economy_incentive": compute_formal_economy_incentive(
+                farm_name="Oltiariq Zamin Bog'lari FX"
+            ),
+            "export_qr_passport": vertical_carbon_passport(CarbonPassportRequest()),
+        }
+    )
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
