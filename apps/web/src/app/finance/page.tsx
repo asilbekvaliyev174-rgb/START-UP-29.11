@@ -51,10 +51,10 @@ export default function FinanceAndSubsidyPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-emerald-500">
-            Moliya, 1C & Subsidiyalar
+            Agro-Moliya & Subsidiyalar
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            3-Qadamli Subsidiya Avtopiloti va 1C Jurnal
+            3-Qadamli Subsidiya Avtopiloti va Xo‘jalik Xarajatlari
           </h1>
         </div>
         <span className="font-mono-num rounded-lg border px-3 py-1.5 text-xs" style={{ borderColor: "var(--border-hairline)" }}>

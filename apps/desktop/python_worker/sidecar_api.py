@@ -23,11 +23,10 @@ if str(WORKER_DIR) not in sys.path:
     sys.path.insert(0, str(WORKER_DIR))
 
 from drone_geotiff_processor import process_drone_geotiff_to_ndvi
-from erp_1c_didox_bridge import parse_didox_1c_xml
 from local_ollama_ai import check_local_ollama_status, query_local_ai
 from offline_db import OfflineAgroDesktopDB
 
-app = FastAPI(title="TERRA-MIND AI Desktop Python Sidecar", version="0.5.0")
+app = FastAPI(title="TERRA-MIND AI Desktop Python Sidecar", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -42,10 +41,6 @@ class DroneProcessRequest(BaseModel):
     input_tif: str
     output_ndvi_tif: str
     parcel_id: str = "UZ-OLTIARIQ-04"
-
-
-class DidoxXmlRequest(BaseModel):
-    xml_content: str
 
 
 class LocalAIRequest(BaseModel):
@@ -64,7 +59,7 @@ def health() -> dict[str, Any]:
 
 
 @app.post("/desktop/sync")
-def trigger_cloud_sync(cloud_api_base: str = "http://localhost:8000") -> dict[str, Any]:
+def trigger_cloud_sync(cloud_api_base: str = "http://localhost:8080") -> dict[str, Any]:
     return offline_db.sync_to_ai_core(api_base=cloud_api_base)
 
 
@@ -78,18 +73,6 @@ def process_drone(req: DroneProcessRequest) -> dict[str, Any]:
         ndvi_local=res["mean_ndvi"],
     )
     return res
-
-
-@app.post("/desktop/erp/import-xml")
-def import_didox_xml(req: DidoxXmlRequest) -> dict[str, Any]:
-    audit = parse_didox_1c_xml(req.xml_content)
-    offline_db.record_1c_expense(
-        entry_id=audit["invoice_number"],
-        parcel_id=audit["parcel_id"],
-        category="Didox_1C_Invoice",
-        amount_usd=audit["grand_total_usd"],
-    )
-    return audit
 
 
 @app.post("/desktop/local-ai/query")

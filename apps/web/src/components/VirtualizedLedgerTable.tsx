@@ -12,11 +12,11 @@ interface LedgerRow {
 }
 
 const SAMPLE_ROWS: LedgerRow[] = Array.from({ length: 1000 }, (_, i) => ({
-  id: `1C-2026-${String(i + 1).padStart(4, "0")}`,
+  id: `AGRO-2026-${String(i + 1).padStart(4, "0")}`,
   contour: `${(i % 12) + 1}-kontur`,
-  category: i % 3 === 0 ? "Ammiakli selitra (Didox)" : i % 3 === 1 ? "Mexanizatsiya / Dizel" : "Tomchilatib sug‘orish",
+  category: i % 3 === 0 ? "Ammiakli selitra (O‘g‘it)" : i % 3 === 1 ? "Mexanizatsiya / Dizel" : "Tomchilatib sug‘orish",
   amountUzs: 500_000 + (i % 9) * 350_000,
-  status: i % 5 === 0 ? "KUTILMOQDA" : "1C TASDIQLANDI",
+  status: i % 5 === 0 ? "KUTILMOQDA" : "TASDIQLANDI",
 }));
 
 export default function VirtualizedLedgerTable() {
@@ -32,7 +32,7 @@ export default function VirtualizedLedgerTable() {
   return (
     <div className="surface-card rounded-2xl p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">1C / Didox Tranzaksiyalar Jurnali</h3>
+        <h3 className="text-sm font-semibold">Agro-Moliya Xarajatlar Jurnali</h3>
         <span className="font-mono-num text-xs opacity-70">1,000 qator (Virtual 60 FPS)</span>
       </div>
       <div

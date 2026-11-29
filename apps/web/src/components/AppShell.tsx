@@ -27,7 +27,7 @@ const SIDEBAR_ITEMS = [
   { href: "/dashboard", label: "Boshqaruv Markazi", icon: LayoutDashboard },
   { href: "/map", label: "Raqamli Dala (GIS)", icon: Map },
   { href: "/ai-chat", label: "AI Agronom & Kengash", icon: Bot },
-  { href: "/finance", label: "Moliya, 1C & Subsidiya", icon: Wallet },
+  { href: "/finance", label: "Agro-Moliya & Subsidiya", icon: Wallet },
   { href: "/market", label: "Agro-Birja & Eksport", icon: Store },
 ];
 

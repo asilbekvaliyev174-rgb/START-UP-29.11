@@ -24,7 +24,6 @@ for rel in ("services/api-gateway", "services/ai-core", "apps/desktop/python_wor
         sys.path.insert(0, p)
 
 from drone_geotiff_processor import create_sample_drone_geotiff, process_drone_geotiff_to_ndvi  # noqa: E402
-from erp_1c_didox_bridge import parse_didox_1c_xml  # noqa: E402
 from gateway import gateway_app  # noqa: E402
 
 client = TestClient(gateway_app)
@@ -125,15 +124,11 @@ def run_all_tests() -> None:
         pulse = ws.receive_json()
         assert pulse["event"] == "TELEMETRY_PULSE"
 
-    # 10. Desktop Sidecar Offline Drone GeoTIFF + Didox 1C XML
+    # 10. Desktop Sidecar Offline Drone GeoTIFF
     with tempfile.TemporaryDirectory() as tmp:
         raw = create_sample_drone_geotiff(Path(tmp) / "test.tif", 64, 64)
         out = process_drone_geotiff_to_ndvi(raw, Path(tmp) / "ndvi.tif")
         assert out["status"] == "PROCESSED_LOCALLY_OFFLINE"
-    xml_audit = parse_didox_1c_xml(
-        "<DidoxInvoice><InvoiceNumber>T-1</InvoiceNumber><Items><Item><Name>Urug</Name><Quantity>2</Quantity><UnitPriceUZS>1000000</UnitPriceUZS><VatRatePct>12</VatRatePct></Item></Items></DidoxInvoice>"
-    )
-    assert xml_audit["soliq_vat_audit_status"] == "AUDIT_PASSED"
 
     # 11. Climate FieldView / John Deere VRA ISOXML & Side-by-Side Comparison
     r_vra = client.post("/api/v1/enterprise/vra-isoxml", json={"parcel_id": "UZ-OLTIARIQ-04", "area_ha": 50})
