@@ -188,10 +188,19 @@ class NemotronModelRouter:
                         max_tokens=max_tokens,
                         temperature=temperature,
                     )
-                    text = resp.choices[0].message.content or ""
+                    msg = resp.choices[0].message
+                    text = (msg.content or "").strip()
+                    if not text:
+                        reasoning = getattr(msg, "reasoning", None) or getattr(
+                            msg, "reasoning_content", None
+                        )
+                        if isinstance(reasoning, str) and reasoning.strip():
+                            text = reasoning.strip()
+                    if not text and model_id != models_to_try[-1]:
+                        break
                     usage = resp.usage.model_dump() if resp.usage else {}
                     return {
-                        "content": text.strip(),
+                        "content": text,
                         "model_used": model_id,
                         "tier": tier.value,
                         "key_slot": key_idx,

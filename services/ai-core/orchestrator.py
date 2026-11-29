@@ -200,7 +200,7 @@ class AgroOSOrchestrator:
                 "Be concise, numeric, and grounded strictly in the provided Digital Twin telemetry."
             ),
             prefer=TaskComplexity.REASONING,
-            max_tokens=450,
+            max_tokens=1200,
         )
         models = list(state.get("models_used", [])) + [res["model_used"]]
         return {
