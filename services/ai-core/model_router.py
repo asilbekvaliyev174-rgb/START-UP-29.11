@@ -65,6 +65,7 @@ class NemotronModelRouter:
                 os.getenv("NVIDIA_FAST_MODEL", "nvidia/nemotron-3.5-lightning:free")
             ),
         }
+        self.fallback_model = os.getenv("OPENROUTER_FALLBACK_MODEL", "openrouter/free").strip()
         self.guardrails_enabled = (
             os.getenv("ENABLE_NEMO_GUARDRAILS", "true").lower() == "true"
         )
@@ -123,6 +124,7 @@ class NemotronModelRouter:
             self.models[TaskComplexity.REASONING],
             self.models[TaskComplexity.FAST],
             "nvidia/nemotron-3-ultra-550b-a55b:free",
+            self.fallback_model,
         ]
         ordered: list[str] = []
         for m in [primary, *fallbacks]:
@@ -225,4 +227,5 @@ class NemotronModelRouter:
             "configured_keys": len(self.api_keys),
             "guardrails_enabled": self.guardrails_enabled,
             "routes": {k.value: v for k, v in self.models.items()},
+            "fallback_model": self.fallback_model,
         }

@@ -325,6 +325,81 @@ def vertical_carbon_passport(req: CarbonPassportRequest) -> dict[str, Any]:
     return generate_carbon_and_traceability_passport(**req.model_dump())
 
 
+class FiveAgentCouncilRequest(BaseModel):
+    farm_name: str = "Oltiariq Zamin Bog'lari FX"
+    inn: str = "309845112"
+    district: str = "Oltiariq tumani"
+    region: str = "Farg'ona viloyati"
+    parcel_id: str = "UZ-OLTIARIQ-04"
+    lat: float = 40.3864
+    lon: float = 71.7864
+    area_ha: float = 50.0
+    crop_type: str = "Uzumzor va G'alla"
+    sector: str = "crops"
+    symptom_or_query: str = "Barglarda sariq dog' paydo bo'lyapti"
+    herd_size: int = 40
+    use_llm: bool = False
+
+
+@app.post("/api/v1/agents/run-5-council")
+def run_five_agent_council(req: FiveAgentCouncilRequest) -> dict[str, Any]:
+    """Execute all 5 named autonomous AI agents sequentially and return unified output."""
+    from agents import (
+        Agent_Agro_Financier,
+        Agent_Global_Exporter,
+        Agent_Ministry_Analyst,
+        Agent_Multisector_Agronomist,
+        Agent_Satellite_Geo,
+    )
+
+    geo_out = Agent_Satellite_Geo().analyze_contour(
+        parcel_id=req.parcel_id,
+        lat=req.lat,
+        lon=req.lon,
+        area_ha=req.area_ha,
+        crop_type=req.crop_type,
+    )
+    ndvi = geo_out["sentinel2_live"].get("ndvi_live") or 0.38
+    ndwi = geo_out["sentinel2_live"].get("ndwi_live") or -0.10
+    ec = geo_out["virtual_iot_10m"]["virtual_soil_salinity_ec_dsm"]
+
+    agro_out = Agent_Multisector_Agronomist(router=router_service).diagnose_and_prescribe(
+        sector=req.sector,
+        symptom_or_query=req.symptom_or_query,
+        use_llm=req.use_llm,
+    )
+    fin_out = Agent_Agro_Financier().evaluate_farm_finance(
+        farm_name=req.farm_name,
+        inn=req.inn,
+        district=req.district,
+        parcel_id=req.parcel_id,
+        area_ha=req.area_ha,
+        crop_type=req.crop_type,
+        ndvi_live=ndvi,
+        ndwi_live=ndwi,
+        salinity_ec_dsm=ec,
+        herd_size=req.herd_size,
+    )
+    ministry_out = Agent_Ministry_Analyst(
+        twin_store=twin_store, uz_ledger=uz_ledger
+    ).generate_regional_brief(district=req.district, region=req.region)
+    export_out = Agent_Global_Exporter().certify_export_lot(
+        farm_name=req.farm_name,
+        parcel_id=req.parcel_id,
+        crop_type=req.crop_type,
+        area_ha=req.area_ha,
+    )
+
+    return {
+        "router_config": router_service.describe_routes(),
+        "Agent_Satellite_Geo": geo_out,
+        "Agent_Multisector_Agronomist": agro_out,
+        "Agent_Agro_Financier": fin_out,
+        "Agent_Ministry_Analyst": ministry_out,
+        "Agent_Global_Exporter": export_out,
+    }
+
+
 @app.get("/api/v1/govtech/summary")
 def govtech_summary() -> dict[str, Any]:
     return {
