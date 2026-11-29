@@ -1,6 +1,6 @@
 {
   "name": "agro-os-mobile",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
@@ -10,6 +10,9 @@
   },
   "dependencies": {
     "expo": "~52.0.0",
+    "expo-av": "~15.0.1",
+    "expo-camera": "~16.0.10",
+    "expo-location": "~18.0.4",
     "react": "18.3.1",
     "react-native": "0.76.5",
     "@react-native-async-storage/async-storage": "2.1.0"
