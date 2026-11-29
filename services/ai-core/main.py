@@ -22,11 +22,12 @@ if str(CURRENT_DIR) not in sys.path:
 from geo_engine import DigitalTwinStore
 from model_router import NemotronModelRouter, TaskComplexity
 from orchestrator import AgroOSOrchestrator
+from satellite_connector import fetch_agro_weather_et0, fetch_sentinel2_scene
 
 app = FastAPI(
     title="TERRA-MIND AI (AGRO-OS GLOBAL) — AI Core",
     description="Geo-Financial Digital Twin & Autonomous NVIDIA Nemotron Multi-Agent API",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -67,11 +68,28 @@ class DigitalTwinAnalyzeRequest(BaseModel):
     use_llm: bool = True
 
 
+class LiveSatelliteAnalyzeRequest(BaseModel):
+    parcel_id: str = Field(default="UZ-FERG-LIVE-01")
+    region: str = Field(default="Fergana Valley")
+    lat: float = Field(default=40.3864, ge=-90.0, le=90.0)
+    lon: float = Field(default=71.7864, ge=-180.0, le=180.0)
+    crop_type: str = Field(default="Winter Wheat")
+    area_ha: float = Field(default=60.0, gt=0)
+    market_price_usd_t: float = Field(default=340.0, gt=0)
+    baseline_yield_t_ha: float = Field(default=5.4, gt=0)
+    farmer_question: str = Field(
+        default="Analyze live Sentinel-2 NDVI/NDWI and 7-day ET0 weather risk with exact USD ROI."
+    )
+    mode: Literal["farmer", "ministry"] = "farmer"
+    use_llm: bool = True
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "TERRA-MIND AI (AGRO-OS GLOBAL) AI Core",
+        "version": "0.2.0",
         "skills_loaded": sorted(orchestrator.skills.keys()),
         "router": router_service.describe_routes(),
     }
@@ -97,6 +115,38 @@ def test_llm(req: TestLLMRequest) -> dict[str, Any]:
 def analyze_digital_twin(req: DigitalTwinAnalyzeRequest) -> dict[str, Any]:
     try:
         result = orchestrator.run(req.model_dump())
+        return dict(result)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/satellite/live-analyze")
+def live_satellite_analyze(req: LiveSatelliteAnalyzeRequest) -> dict[str, Any]:
+    """Fetch real Sentinel-2 L2A pixels & Open-Meteo ET0, then run 5-agent Digital Twin."""
+    try:
+        sat = fetch_sentinel2_scene(req.lat, req.lon)
+        wx = fetch_agro_weather_et0(req.lat, req.lon)
+        ndvi_val = sat["ndvi_live"] if sat.get("ndvi_live") is not None else 0.35
+        ndwi_val = sat["ndwi_live"] if sat.get("ndwi_live") is not None else -0.05
+
+        payload = {
+            "parcel_id": req.parcel_id,
+            "region": req.region,
+            "lat": req.lat,
+            "lon": req.lon,
+            "crop_type": req.crop_type,
+            "area_ha": req.area_ha,
+            "ndvi_mean": ndvi_val,
+            "ndwi_mean": ndwi_val,
+            "market_price_usd_t": req.market_price_usd_t,
+            "baseline_yield_t_ha": req.baseline_yield_t_ha,
+            "farmer_question": req.farmer_question,
+            "mode": req.mode,
+            "use_llm": req.use_llm,
+            "satellite_meta": sat,
+            "weather_et0": wx,
+        }
+        result = orchestrator.run(payload)
         return dict(result)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc

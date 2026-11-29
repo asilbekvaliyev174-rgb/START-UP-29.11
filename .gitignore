@@ -29,3 +29,6 @@ target/
 .DS_Store
 .vscode/
 .idea/
+
+# Cloned external NVIDIA reference blueprints
+vendor/

@@ -36,6 +36,12 @@ class AgroTwinState(TypedDict, total=False):
     mode: str  # "farmer" | "ministry"
     use_llm: bool
 
+    # Optional live satellite & agro-weather telemetry
+    lat: float | None
+    lon: float | None
+    satellite_meta: dict[str, Any]
+    weather_et0: dict[str, Any]
+
     # Computed Geo-Financial Digital Twin
     twin_snapshot: dict[str, Any]
 
@@ -66,7 +72,7 @@ class AgroOSOrchestrator:
     def _load_skills() -> dict[str, str]:
         loaded: dict[str, str] = {}
         if SKILLS_DIR.exists():
-            for md_file in SKILLS_DIR.glob("*.md"):
+            for md_file in SKILLS_DIR.rglob("*.md"):
                 loaded[md_file.stem] = md_file.read_text(encoding="utf-8")
         return loaded
 
@@ -83,10 +89,23 @@ class AgroOSOrchestrator:
         )
         self.store.save_snapshot(snap)
         snap_dict = snap.to_dict()
+        sat = state.get("satellite_meta") or {}
+        wx = state.get("weather_et0") or {}
+        sat_note = (
+            f" | Live Sentinel-2 Scene: {sat['scene_id']} (cloud={sat.get('cloud_cover_pct')}%)"
+            if sat.get("scene_found")
+            else ""
+        )
+        wx_note = (
+            f" | 7d ET0={wx.get('et0_7d_mm')}mm, Precip={wx.get('precipitation_7d_mm')}mm, "
+            f"IrrigationNeed={wx.get('recommended_irrigation_m3_ha')}m3/ha, DroughtRisk={wx.get('drought_risk')}"
+            if wx.get("drought_risk")
+            else ""
+        )
         report = (
             f"Parcel {snap.parcel_id} ({snap.region}, {snap.area_ha} ha {snap.crop_type}): "
             f"NDVI={snap.ndvi_mean}, NDWI={snap.ndwi_mean} -> Status={snap.stress_level}. "
-            f"Yield at risk: {snap.yield_at_risk_t} t."
+            f"Yield at risk: {snap.yield_at_risk_t} t.{sat_note}{wx_note}"
         )
         return {
             "twin_snapshot": snap_dict,
