@@ -35,16 +35,16 @@ export default function AgroOSDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/digital-twin/analyze`, {
+      const res = await fetch(`${API_BASE}/api/v1/satellite/live-analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          parcel_id: mode === "farmer" ? "UZ-FERG-042" : "UZ-NAT-CLUSTER-01",
-          region: mode === "farmer" ? "Fergana" : "Sirdaryo Basin",
+          parcel_id: mode === "farmer" ? "UZ-FERG-LIVE-01" : "UZ-SIRDARYO-CLUSTER-01",
+          region: mode === "farmer" ? "Fergana Valley" : "Sirdaryo Basin",
+          lat: mode === "farmer" ? 40.3864 : 40.8436,
+          lon: mode === "farmer" ? 71.7864 : 68.6617,
           crop_type: "Winter Wheat",
-          area_ha: mode === "farmer" ? 50 : 1200,
-          ndvi_mean: 0.39,
-          ndwi_mean: -0.11,
+          area_ha: mode === "farmer" ? 60 : 1200,
           mode,
           use_llm: true,
         }),
