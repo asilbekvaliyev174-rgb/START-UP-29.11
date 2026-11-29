@@ -14,16 +14,20 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-# Ensure local ai-core and uzbekistan-govtech modules resolve regardless of working directory
+# Ensure local ai-core, uzbekistan-govtech, and agro-verticals modules resolve
 CURRENT_DIR = Path(__file__).resolve().parent
 UZ_GOVTECH_DIR = CURRENT_DIR.parent / "uzbekistan-govtech"
-for p in (str(CURRENT_DIR), str(UZ_GOVTECH_DIR)):
+VERTICALS_DIR = CURRENT_DIR.parent / "agro-verticals"
+for p in (str(CURRENT_DIR), str(UZ_GOVTECH_DIR), str(VERTICALS_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from carbon_traceability_engine import generate_carbon_and_traceability_passport
 from cooperative_aggregator import aggregate_cluster_export_lot, aggregate_group_buy_order
 from geo_engine import DigitalTwinStore
+from livestock_engine import optimize_livestock_ration
 from model_router import NemotronModelRouter, TaskComplexity
+from orchard_greenhouse_engine import compute_greenhouse_and_orchard_control
 from orchestrator import AgroOSOrchestrator
 from satellite_connector import fetch_agro_weather_et0, fetch_sentinel2_scene
 from subsidy_autopilot import evaluate_uzbekistan_subsidies
@@ -31,9 +35,9 @@ from uzbek_voice_assistant import UzbekistanGovTechLedger, parse_uzbek_voice_mes
 from water_quota_engine import FarmWaterRequest, compute_siu_water_schedule
 
 app = FastAPI(
-    title="TERRA-MIND AI (AGRO-OS GLOBAL) — AI Core & Uzbekistan GovTech",
-    description="Geo-Financial Digital Twin, NVIDIA Nemotron Multi-Agent Council & National GovTech API",
-    version="0.4.0-uzbekistan-govtech",
+    title="TERRA-MIND AI (AGRO-OS GLOBAL) — AI Core, Verticals & GovTech",
+    description="Geo-Financial Digital Twin, NVIDIA Nemotron Multi-Agent Council, Agro-Verticals & National GovTech API",
+    version="0.5.0-global-os",
 )
 
 app.add_middleware(
@@ -274,6 +278,51 @@ def uz_district_dashboard(district: str) -> dict[str, Any]:
         "district_telemetry": uz_ledger.get_district_dashboard(district),
         "global_twin_telemetry": twin_store.get_govtech_summary(),
     }
+
+
+class LivestockRationRequest(BaseModel):
+    farm_name: str = "Toshkent Sut Chorva Klasteri"
+    herd_size: int = Field(default=120, gt=0)
+    animal_type: str = "dairy_cow"
+    avg_weight_kg: float = 600.0
+    daily_milk_yield_l: float = 28.0
+
+
+class GreenhouseOrchardRequest(BaseModel):
+    facility_name: str = "Samarqand Smart Issiqxona & Intensiv Bog'"
+    facility_type: str = "greenhouse"
+    temp_c: float = 24.0
+    rh_pct: float = 68.0
+    co2_ppm: float = 620.0
+    forecast_min_temp_c: float = -0.5
+    fruit_brix: float = 17.5
+    fruit_caliber_mm: float = 26.0
+
+
+class CarbonPassportRequest(BaseModel):
+    farm_name: str = "Oltiariq Zamin Bog'lari FX"
+    parcel_id: str = "UZ-OLTIARIQ-04"
+    crop_type: str = "Oltiariq Rizamat uzumi"
+    area_ha: float = 50.0
+    lot_weight_tons: float = 22.0
+    uses_drip_irrigation: bool = True
+    uses_no_till_organic: bool = True
+    diesel_used_liters: float = 2_550.0
+
+
+@app.post("/api/v1/verticals/livestock/ration")
+def vertical_livestock_ration(req: LivestockRationRequest) -> dict[str, Any]:
+    return optimize_livestock_ration(**req.model_dump())
+
+
+@app.post("/api/v1/verticals/greenhouse-orchard/climate")
+def vertical_greenhouse_orchard(req: GreenhouseOrchardRequest) -> dict[str, Any]:
+    return compute_greenhouse_and_orchard_control(**req.model_dump())
+
+
+@app.post("/api/v1/verticals/carbon-traceability/passport")
+def vertical_carbon_passport(req: CarbonPassportRequest) -> dict[str, Any]:
+    return generate_carbon_and_traceability_passport(**req.model_dump())
 
 
 @app.get("/api/v1/govtech/summary")
