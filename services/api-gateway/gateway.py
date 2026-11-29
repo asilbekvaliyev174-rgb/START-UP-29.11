@@ -1,0 +1,235 @@
+"""Central API Gateway (REST + WebSocket + Cache + Async Jobs) for AGRO-OS GLOBAL.
+
+All clients (Web Next.js, Android/iOS Mobile, Desktop Tauri) route through this
+single hardened gateway (/api/v1/* and /ws/telemetry).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+GATEWAY_DIR = Path(__file__).resolve().parent
+AI_CORE_DIR = ROOT_DIR / "services" / "ai-core"
+for p in (str(GATEWAY_DIR), str(AI_CORE_DIR)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from cache_and_queue import AsyncJobManager, SmartTTLCache, resilient_execute  # noqa: E402
+from main import (  # noqa: E402
+    ClusterExportRequest,
+    FiveAgentCouncilRequest,
+    GreenhouseOrchardRequest,
+    GroupBuyRequest,
+    LiveSatelliteAnalyzeRequest,
+    LivestockRationRequest,
+    SubsidyAutopilotRequest,
+    TestLLMRequest,
+    UzbekVoiceRequest,
+    WaterQuotaRequest,
+    CarbonPassportRequest,
+    govtech_summary,
+    live_satellite_analyze,
+    run_five_agent_council,
+    test_llm,
+    uz_district_dashboard,
+    uz_export_lot,
+    uz_group_buy,
+    uz_subsidy_autopilot,
+    uz_voice_assistant,
+    uz_water_quota,
+    vertical_carbon_passport,
+    vertical_greenhouse_orchard,
+    vertical_livestock_ration,
+)
+from schemas import APIErrorResponse, APIResponse, AsyncJobTicket, GatewayCouncilRequest  # noqa: E402
+
+gateway_app = FastAPI(
+    title="TERRA-MIND AI (AGRO-OS GLOBAL) — Unified API Gateway",
+    description="Single hardened REST + WebSocket Gateway with Pydantic v2 validation, TTL Caching, and Async Jobs.",
+    version="1.0.0-gateway",
+)
+
+gateway_app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+cache = SmartTTLCache(default_ttl_seconds=600)
+job_manager = AsyncJobManager()
+
+
+@gateway_app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_request: Request, exc: RequestValidationError):
+    payload = APIErrorResponse(
+        code="VALIDATION_ERROR",
+        message="Invalid request payload. Check field types and bounds.",
+        details=exc.errors(),
+    )
+    return JSONResponse(status_code=422, content=payload.model_dump())
+
+
+@gateway_app.exception_handler(HTTPException)
+async def http_exception_handler(_request: Request, exc: HTTPException):
+    payload = APIErrorResponse(
+        code=f"HTTP_{exc.status_code}",
+        message=str(exc.detail),
+    )
+    return JSONResponse(status_code=exc.status_code, content=payload.model_dump())
+
+
+@gateway_app.get("/health")
+def gateway_health() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "service": "AGRO-OS Unified API Gateway",
+        "version": "1.0.0-gateway",
+        "cache": cache.stats(),
+        "websocket": "/ws/telemetry",
+    }
+
+
+@gateway_app.post("/api/v1/deeptech/full-council", response_model=APIResponse[dict[str, Any]])
+def gw_full_council(req: GatewayCouncilRequest, response: Response):
+    key = cache.make_key("full_council", req.model_dump())
+    hit, cached_val = cache.get(key)
+    if hit:
+        response.headers["X-AgroOS-Cache"] = "HIT"
+        return APIResponse(data=cached_val, cached=True)
+
+    result = resilient_execute(
+        lambda: live_satellite_analyze(LiveSatelliteAnalyzeRequest(**req.model_dump())),
+        retries=1,
+        fallback=lambda err: {"fallback": True, "reason": str(err), "parcel_id": req.parcel_id},
+    )
+    cache.set(key, result, ttl_seconds=600)
+    response.headers["X-AgroOS-Cache"] = "MISS"
+    return APIResponse(data=result, cached=False)
+
+
+@gateway_app.post("/api/v1/jobs/council", response_model=APIResponse[AsyncJobTicket])
+def gw_dispatch_async_council(req: GatewayCouncilRequest, background_tasks: BackgroundTasks):
+    """Non-blocking background job dispatch for heavy satellite + Nemotron reasoning."""
+    ticket = job_manager.create_job("deeptech_full_council")
+    background_tasks.add_task(
+        job_manager.run_job,
+        ticket["job_id"],
+        lambda: live_satellite_analyze(LiveSatelliteAnalyzeRequest(**req.model_dump())),
+    )
+    return APIResponse(code="JOB_QUEUED", data=AsyncJobTicket(**ticket))
+
+
+@gateway_app.get("/api/v1/jobs/{job_id}", response_model=APIResponse[AsyncJobTicket])
+def gw_get_job_status(job_id: str):
+    ticket = job_manager.get_job(job_id)
+    if not ticket:
+        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
+    return APIResponse(data=AsyncJobTicket(**ticket))
+
+
+@gateway_app.post("/api/v1/uz/subsidy-autopilot", response_model=APIResponse[dict[str, Any]])
+def gw_subsidy(req: SubsidyAutopilotRequest, response: Response):
+    key = cache.make_key("subsidy", req.model_dump())
+    hit, cached_val = cache.get(key)
+    if hit:
+        response.headers["X-AgroOS-Cache"] = "HIT"
+        return APIResponse(data=cached_val, cached=True)
+    res = uz_subsidy_autopilot(req)
+    cache.set(key, res, ttl_seconds=900)
+    response.headers["X-AgroOS-Cache"] = "MISS"
+    return APIResponse(data=res, cached=False)
+
+
+@gateway_app.post("/api/v1/uz/water-quota", response_model=APIResponse[dict[str, Any]])
+def gw_water_quota(req: WaterQuotaRequest):
+    return APIResponse(data=uz_water_quota(req))
+
+
+@gateway_app.post("/api/v1/uz/cooperative/group-buy", response_model=APIResponse[dict[str, Any]])
+def gw_group_buy(req: GroupBuyRequest):
+    return APIResponse(data=uz_group_buy(req))
+
+
+@gateway_app.post("/api/v1/uz/cooperative/export-lot", response_model=APIResponse[dict[str, Any]])
+def gw_export_lot(req: ClusterExportRequest):
+    return APIResponse(data=uz_export_lot(req))
+
+
+@gateway_app.post("/api/v1/uz/voice-assistant", response_model=APIResponse[dict[str, Any]])
+def gw_voice_assistant(req: UzbekVoiceRequest):
+    return APIResponse(data=uz_voice_assistant(req))
+
+
+@gateway_app.get("/api/v1/uz/district-dashboard/{district}", response_model=APIResponse[dict[str, Any]])
+def gw_district_dashboard(district: str):
+    return APIResponse(data=uz_district_dashboard(district))
+
+
+@gateway_app.post("/api/v1/verticals/livestock/ration", response_model=APIResponse[dict[str, Any]])
+def gw_livestock(req: LivestockRationRequest):
+    return APIResponse(data=vertical_livestock_ration(req))
+
+
+@gateway_app.post("/api/v1/verticals/greenhouse-orchard/climate", response_model=APIResponse[dict[str, Any]])
+def gw_greenhouse(req: GreenhouseOrchardRequest):
+    return APIResponse(data=vertical_greenhouse_orchard(req))
+
+
+@gateway_app.post("/api/v1/verticals/carbon-traceability/passport", response_model=APIResponse[dict[str, Any]])
+def gw_carbon(req: CarbonPassportRequest):
+    return APIResponse(data=vertical_carbon_passport(req))
+
+
+@gateway_app.post("/api/v1/agents/run-5-council", response_model=APIResponse[dict[str, Any]])
+def gw_five_agents(req: FiveAgentCouncilRequest):
+    return APIResponse(data=run_five_agent_council(req))
+
+
+@gateway_app.post("/api/v1/test-llm", response_model=APIResponse[dict[str, Any]])
+def gw_test_llm(req: TestLLMRequest):
+    return APIResponse(data=test_llm(req))
+
+
+@gateway_app.get("/api/v1/govtech/summary", response_model=APIResponse[dict[str, Any]])
+def gw_govtech_summary():
+    return APIResponse(data=govtech_summary())
+
+
+@gateway_app.websocket("/ws/telemetry")
+async def telemetry_websocket(websocket: WebSocket):
+    """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
+    await websocket.accept()
+    try:
+        while True:
+            await websocket.send_json(
+                {
+                    "event": "TELEMETRY_PULSE",
+                    "cache": cache.stats(),
+                    "govtech": govtech_summary(),
+                }
+            )
+            await asyncio.sleep(5)
+    except WebSocketDisconnect:
+        pass
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        gateway_app,
+        host=os.getenv("GATEWAY_HOST", "0.0.0.0"),
+        port=int(os.getenv("GATEWAY_PORT", "8080")),
+    )
