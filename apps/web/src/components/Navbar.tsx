@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Globe, Layers, MessageSquare, LayoutDashboard, Home } from "lucide-react";
 import { LOCALE_LABELS, Locale } from "@/lib/i18n";
 import { useLocale } from "@/components/LocaleProvider";
+import { CommandPalette } from "@/components/CommandPalette";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -54,21 +55,24 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-1 rounded-xl border border-emerald-800/80 bg-emerald-950/60 p-1">
-          <Globe className="mx-1.5 h-3.5 w-3.5 text-emerald-400" />
-          {(Object.keys(LOCALE_LABELS) as Locale[]).map((code) => (
-            <button
-              key={code}
-              onClick={() => setLocale(code)}
-              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
-                locale === code
-                  ? "bg-emerald-500 text-emerald-950"
-                  : "text-emerald-300 hover:text-white"
-              }`}
-            >
-              {LOCALE_LABELS[code]}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <CommandPalette />
+          <div className="flex items-center gap-1 rounded-xl border border-emerald-800/80 bg-emerald-950/60 p-1">
+            <Globe className="mx-1.5 h-3.5 w-3.5 text-emerald-400" />
+            {(Object.keys(LOCALE_LABELS) as Locale[]).map((code) => (
+              <button
+                key={code}
+                onClick={() => setLocale(code)}
+                className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
+                  locale === code
+                    ? "bg-emerald-500 text-emerald-950"
+                    : "text-emerald-300 hover:text-white"
+                }`}
+              >
+                {LOCALE_LABELS[code]}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </header>

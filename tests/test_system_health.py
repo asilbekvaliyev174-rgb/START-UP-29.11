@@ -135,7 +135,41 @@ def run_all_tests() -> None:
     )
     assert xml_audit["soliq_vat_audit_status"] == "AUDIT_PASSED"
 
-    print("ALL 10 END-TO-END SYSTEM HEALTH & INTEGRATION TESTS PASSED (100%)!")
+    # 11. Climate FieldView / John Deere VRA ISOXML & Side-by-Side Comparison
+    r_vra = client.post("/api/v1/enterprise/vra-isoxml", json={"parcel_id": "UZ-OLTIARIQ-04", "area_ha": 50})
+    assert r_vra.status_code == 200 and "ISO11783_TaskFile" in r_vra.json()["data"]["isoxml_taskdata"]
+    r_cmp = client.post("/api/v1/enterprise/compare-fields", json={})
+    assert r_cmp.status_code == 200 and r_cmp.json()["data"]["deltas"]["profit_delta_usd_ha"] > 0
+
+    # 12. Palantir Anomaly Radar (Phantom Crop Fraud Detection) & Executive Briefing
+    r_rad = client.post(
+        "/api/v1/enterprise/anomaly-radar",
+        json={
+            "tenant_id": "MINISTRY-UZ",
+            "records": [
+                {"parcel_id": "UZ-FAKE-01", "declared_crop": "Paxta", "declared_area_ha": 80, "satellite_ndvi": 0.09, "subsidy_claimed_uzs": 640_000_000, "water_drawn_m3": 95000, "water_quota_m3": 70000},
+                {"parcel_id": "UZ-CLEAN-02", "declared_crop": "G'alla", "declared_area_ha": 50, "satellite_ndvi": 0.62, "subsidy_claimed_uzs": 400_000_000, "water_drawn_m3": 50000, "water_quota_m3": 55000},
+            ],
+        },
+    )
+    assert r_rad.status_code == 200 and r_rad.json()["data"]["anomalies_detected"] == 1
+    assert r_rad.json()["data"]["subsidy_fraud_prevented_uzs"] == 640_000_000.0
+    r_br = client.post("/api/v1/enterprise/executive-briefing", json={"organization": "Qishloq Xo'jaligi Vazirligi"})
+    assert r_br.status_code == 200 and "EXECUTIVE BRIEFING" in r_br.json()["data"]["briefing_markdown"]
+
+    # 13. Enterprise JWT Auth, RBAC & Immutable Audit Trail
+    r_jwt = client.post("/api/v1/enterprise/auth/token", json={"user_id": "minister_01", "tenant_id": "MINISTRY-UZ", "role": "Ministry"})
+    assert r_jwt.status_code == 200 and r_jwt.json()["data"]["claims"]["role"] == "Ministry"
+    r_aud = client.get("/api/v1/enterprise/audit-log/MINISTRY-UZ")
+    assert r_aud.status_code == 200 and len(r_aud.json()["data"]) >= 1
+
+    # 14. Global & Uzbekistan Billing Engine (Payme + Stripe)
+    r_payme = client.post("/api/v1/enterprise/billing/checkout", json={"plan_name": "Pro Farm", "provider": "payme"})
+    assert r_payme.status_code == 200 and r_payme.json()["data"]["currency"] == "UZS"
+    r_stripe = client.post("/api/v1/enterprise/billing/checkout", json={"plan_name": "Enterprise Cluster", "provider": "stripe", "billing_cycle": "annual"})
+    assert r_stripe.status_code == 200 and r_stripe.json()["data"]["amount_usd"] == 8900.0
+
+    print("ALL 14 END-TO-END PRODUCTION & ENTERPRISE TESTS PASSED (100%)!")
 
 
 if __name__ == "__main__":

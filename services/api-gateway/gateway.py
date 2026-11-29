@@ -207,6 +207,109 @@ def gw_govtech_summary():
     return APIResponse(data=govtech_summary())
 
 
+# --- Enterprise Global Giant Suites (FieldView/John Deere, Palantir, Salesforce/SAP, Stripe/Payme) ---
+ENTERPRISE_DIR = ROOT_DIR / "services" / "enterprise"
+if str(ENTERPRISE_DIR) not in sys.path:
+    sys.path.insert(0, str(ENTERPRISE_DIR))
+
+from palantir_radar import generate_executive_briefing, run_anomaly_radar  # noqa: E402
+from precision_isoxml import compare_fields_side_by_side, generate_vra_prescription_isoxml  # noqa: E402
+from rbac_billing_security import (  # noqa: E402
+    EnterpriseAuditTrail,
+    SlidingWindowRateLimiter,
+    create_billing_checkout,
+    issue_jwt_token,
+    verify_jwt_token,
+)
+
+audit_trail = EnterpriseAuditTrail()
+rate_limiter = SlidingWindowRateLimiter(max_requests=180, window_seconds=60)
+
+
+@gateway_app.post("/api/v1/enterprise/vra-isoxml", response_model=APIResponse[dict[str, Any]])
+def gw_vra_isoxml(payload: dict[str, Any]):
+    return APIResponse(
+        data=generate_vra_prescription_isoxml(
+            parcel_id=str(payload.get("parcel_id", "UZ-OLTIARIQ-04")),
+            crop_type=str(payload.get("crop_type", "Winter Wheat")),
+            area_ha=float(payload.get("area_ha", 50.0)),
+        )
+    )
+
+
+@gateway_app.post("/api/v1/enterprise/compare-fields", response_model=APIResponse[dict[str, Any]])
+def gw_compare_fields(payload: dict[str, Any]):
+    return APIResponse(
+        data=compare_fields_side_by_side(
+            field_a=payload.get("field_a", {"label": "2025 Nav: Grom", "yield_t_ha": 4.8, "net_profit_usd_ha": 820, "water_m3_ha": 4200}),
+            field_b=payload.get("field_b", {"label": "2026 Nav: Tanya (Drip)", "yield_t_ha": 5.7, "net_profit_usd_ha": 1240, "water_m3_ha": 3250}),
+        )
+    )
+
+
+@gateway_app.post("/api/v1/enterprise/anomaly-radar", response_model=APIResponse[dict[str, Any]])
+def gw_anomaly_radar(payload: dict[str, Any]):
+    records = payload.get("records") or []
+    res = run_anomaly_radar(records)
+    audit_trail.record(
+        tenant_id=str(payload.get("tenant_id", "MINISTRY-UZ")),
+        actor_id="system-radar",
+        role="Ministry",
+        action="RUN_ANOMALY_RADAR",
+        resource=f"parcels:{len(records)}",
+    )
+    return APIResponse(data=res)
+
+
+@gateway_app.post("/api/v1/enterprise/executive-briefing", response_model=APIResponse[dict[str, Any]])
+def gw_executive_briefing(payload: dict[str, Any]):
+    radar = run_anomaly_radar(payload.get("records") or [])
+    return APIResponse(
+        data=generate_executive_briefing(
+            organization=str(payload.get("organization", "O'zbekiston Qishloq Xo'jaligi Vazirligi")),
+            region=str(payload.get("region", "Farg'ona viloyati")),
+            radar_summary=radar,
+        )
+    )
+
+
+@gateway_app.post("/api/v1/enterprise/auth/token", response_model=APIResponse[dict[str, Any]])
+def gw_issue_token(payload: dict[str, Any]):
+    if not rate_limiter.allow(str(payload.get("user_id", "anon"))):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+    token = issue_jwt_token(
+        user_id=str(payload.get("user_id", "director_01")),
+        tenant_id=str(payload.get("tenant_id", "MINISTRY-UZ")),
+        role=str(payload.get("role", "Ministry")),
+    )
+    claims = verify_jwt_token(token)
+    audit_trail.record(
+        tenant_id=claims["tenant_id"],
+        actor_id=claims["sub"],
+        role=claims["role"],
+        action="ISSUE_JWT",
+        resource="auth/token",
+    )
+    return APIResponse(data={"access_token": token, "token_type": "bearer", "claims": claims})
+
+
+@gateway_app.post("/api/v1/enterprise/billing/checkout", response_model=APIResponse[dict[str, Any]])
+def gw_billing_checkout(payload: dict[str, Any]):
+    return APIResponse(
+        data=create_billing_checkout(
+            tenant_id=str(payload.get("tenant_id", "FARM-OLTIARIQ-01")),
+            plan_name=str(payload.get("plan_name", "Pro Farm")),
+            provider=str(payload.get("provider", "payme")),
+            billing_cycle=str(payload.get("billing_cycle", "monthly")),
+        )
+    )
+
+
+@gateway_app.get("/api/v1/enterprise/audit-log/{tenant_id}", response_model=APIResponse[list[dict[str, Any]]])
+def gw_audit_log(tenant_id: str):
+    return APIResponse(data=audit_trail.list_recent(tenant_id))
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
