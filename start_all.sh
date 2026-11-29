@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
-# One-command launcher for TERRA-MIND AI (AGRO-OS GLOBAL) on Linux / macOS
+# One-Click Local Launcher for TERRA-MIND AI (AGRO-OS GLOBAL) — Auto-opens browser
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-echo "Starting TERRA-MIND AI (AGRO-OS GLOBAL)..."
+echo "TERRA-MIND AI (AGRO-OS GLOBAL) ishga tushirilmoqda..."
 
-# 1. Start Unified API Gateway (REST + WebSocket + AI Core) on port 8080
 "$ROOT_DIR/.venv/bin/python" "$ROOT_DIR/services/api-gateway/gateway.py" &
 GW_PID=$!
 
-# 2. Start Next.js Web Platform on port 3000
-cd "$ROOT_DIR/apps/web"
-NEXT_PUBLIC_AI_CORE_URL=http://localhost:8080 npm run dev &
+(
+  cd "$ROOT_DIR/apps/web"
+  NEXT_PUBLIC_AI_CORE_URL=http://localhost:8080 npm run start
+) &
 WEB_PID=$!
 
-echo "API Gateway running: http://localhost:8080 (PID $GW_PID)"
-echo "Web Dashboard running: http://localhost:3000 (PID $WEB_PID)"
+sleep 4
+if command -v open >/dev/null 2>&1; then
+  open "http://localhost:3000/ministry-demo"
+elif command -v xdg-open >/dev/null 2>&1; then
+  xdg-open "http://localhost:3000/ministry-demo" >/dev/null 2>&1 || true
+fi
+
+echo "Tizim ishga tushdi! (To'xtatish uchun Ctrl+C bosing)"
 trap 'kill $GW_PID $WEB_PID 2>/dev/null || true' EXIT
 wait

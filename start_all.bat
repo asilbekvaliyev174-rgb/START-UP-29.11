@@ -1,11 +1,22 @@
 @echo off
-REM One-command launcher for TERRA-MIND AI (AGRO-OS GLOBAL) on Windows
-echo Starting TERRA-MIND AI (AGRO-OS GLOBAL)...
+title TERRA-MIND AI (AGRO-OS GLOBAL) — One-Click Launcher
+echo ============================================================
+echo   TERRA-MIND AI (AGRO-OS GLOBAL) ishga tushirilmoqda...
+echo ============================================================
 
-start "AGRO-OS API Gateway" cmd /k ".venv\Scripts\python.exe services\api-gateway\gateway.py"
-cd apps\web
-set NEXT_PUBLIC_AI_CORE_URL=http://localhost:8080
-start "AGRO-OS Web Platform" cmd /k "npm run dev"
+cd /d "%~dp0"
 
-echo API Gateway: http://localhost:8080
-echo Web Dashboard: http://localhost:3000
+REM 1. Unified API Gateway (REST + WebSocket + AI Core)
+if exist ".venv\Scripts\python.exe" (
+    start "AGRO-OS API Gateway (8080)" /min cmd /c ".venv\Scripts\python.exe services\api-gateway\gateway.py"
+) else (
+    start "AGRO-OS API Gateway (8080)" /min cmd /c "python services\api-gateway\gateway.py"
+)
+
+REM 2. Next.js Web Platform (Port 3000)
+start "AGRO-OS Web Platform (3000)" /min cmd /c "cd /d %~dp0apps\web && set NEXT_PUBLIC_AI_CORE_URL=http://localhost:8080 && npm run start"
+
+REM 3. Wait 4 seconds and automatically open browser!
+timeout /t 4 /nobreak >nul
+start "" "http://localhost:3000/ministry-demo"
+echo Sayt brauzerda avtomatik ochildi!
