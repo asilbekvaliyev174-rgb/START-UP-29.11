@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Secrets & Environment
+.env
+.env.local
+*.env
+!.env.example
+
+# Node / Next.js / Mobile
+node_modules/
+.next/
+out/
+.expo/
+dist/
+build/
+
+# Desktop / Tauri / DuckDB local data
+target/
+*.duckdb
+*.duckdb.wal
+*.sqlite3
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

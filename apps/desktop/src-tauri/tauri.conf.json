@@ -1,0 +1,18 @@
+{
+  "productName": "TERRA-MIND AI Desktop",
+  "version": "0.1.0",
+  "identifier": "ai.terramind.agroos.desktop",
+  "build": {
+    "frontendDist": "../../web/out"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "TERRA-MIND AI (AGRO-OS GLOBAL) — Offline Desktop",
+        "width": 1280,
+        "height": 800,
+        "resizable": true
+      }
+    ]
+  }
+}
