@@ -87,13 +87,13 @@ class OfflineAgroDesktopDB:
             synced_ids: list[str] = []
             for tile_id, parcel_id, ndvi_local in rows:
                 resp = requests.post(
-                    f"{api_base.rstrip('/')}/api/v1/digital-twin/analyze",
+                    f"{api_base.rstrip('/')}/api/v1/deeptech/full-council",
                     json={
                         "parcel_id": parcel_id,
-                        "ndvi_mean": ndvi_local,
+                        "area_ha": 50.0,
                         "use_llm": False,
                     },
-                    timeout=15,
+                    timeout=20,
                 )
                 if resp.ok:
                     con.execute(

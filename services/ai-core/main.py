@@ -74,13 +74,16 @@ class LiveSatelliteAnalyzeRequest(BaseModel):
     lat: float = Field(default=40.3864, ge=-90.0, le=90.0)
     lon: float = Field(default=71.7864, ge=-180.0, le=180.0)
     crop_type: str = Field(default="Winter Wheat")
-    area_ha: float = Field(default=60.0, gt=0)
+    area_ha: float = Field(default=50.0, gt=0)
     market_price_usd_t: float = Field(default=340.0, gt=0)
     baseline_yield_t_ha: float = Field(default=5.4, gt=0)
     farmer_question: str = Field(
-        default="Analyze live Sentinel-2 NDVI/NDWI and 7-day ET0 weather risk with exact USD ROI."
+        default="Analyze live Sentinel-2 NDVI/NDWI, Virtual IoT, Pareto Council, and Bank Credit Score."
     )
-    mode: Literal["farmer", "ministry"] = "farmer"
+    mode: Literal["farmer", "ministry", "bank"] = "farmer"
+    proposed_substance: str = Field(default="potassium_nitrate")
+    proposed_dose_per_ha: float = Field(default=10.0)
+    days_to_harvest: int = Field(default=45, ge=0)
     use_llm: bool = True
 
 
@@ -89,7 +92,14 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "TERRA-MIND AI (AGRO-OS GLOBAL) AI Core",
-        "version": "0.2.0",
+        "version": "0.3.0-deeptech",
+        "engines": [
+            "causal_digital_twin_fao56",
+            "zero_hardware_virtual_iot",
+            "pareto_game_theory_council",
+            "agro_fintech_scoring_insurance",
+            "deterministic_symbolic_guardrails",
+        ],
         "skills_loaded": sorted(orchestrator.skills.keys()),
         "router": router_service.describe_routes(),
     }
@@ -121,8 +131,9 @@ def analyze_digital_twin(req: DigitalTwinAnalyzeRequest) -> dict[str, Any]:
 
 
 @app.post("/api/v1/satellite/live-analyze")
+@app.post("/api/v1/deeptech/full-council")
 def live_satellite_analyze(req: LiveSatelliteAnalyzeRequest) -> dict[str, Any]:
-    """Fetch real Sentinel-2 L2A pixels & Open-Meteo ET0, then run 5-agent Digital Twin."""
+    """Run all 5 DeepTech Physical AI engines with live ESA Sentinel-2 + Open-Meteo ET0."""
     try:
         sat = fetch_sentinel2_scene(req.lat, req.lon)
         wx = fetch_agro_weather_et0(req.lat, req.lon)
@@ -142,6 +153,9 @@ def live_satellite_analyze(req: LiveSatelliteAnalyzeRequest) -> dict[str, Any]:
             "baseline_yield_t_ha": req.baseline_yield_t_ha,
             "farmer_question": req.farmer_question,
             "mode": req.mode,
+            "proposed_substance": req.proposed_substance,
+            "proposed_dose_per_ha": req.proposed_dose_per_ha,
+            "days_to_harvest": req.days_to_harvest,
             "use_llm": req.use_llm,
             "satellite_meta": sat,
             "weather_et0": wx,

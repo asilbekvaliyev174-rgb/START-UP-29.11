@@ -2,25 +2,45 @@
 
 import { useState } from "react";
 
-type Mode = "farmer" | "ministry";
+type Mode = "farmer" | "ministry" | "bank";
 
-interface TwinResponse {
-  twin_snapshot?: {
-    parcel_id: string;
-    region: string;
-    crop_type: string;
-    area_ha: number;
-    ndvi_mean: number;
-    ndwi_mean: number;
-    stress_level: string;
-    intervention_cost_usd: number;
-    expected_revenue_saved_usd: number;
-    net_financial_gain_usd: number;
+interface DeepTechResponse {
+  satellite_meta?: { scene_id?: string; cloud_cover_pct?: number; ndvi_live?: number };
+  virtual_iot?: {
+    virtual_soil_moisture_pct: number;
+    virtual_soil_salinity_ec_dsm: number;
+    salinity_class: string;
+    canopy_heat_stress_index: number;
+    hardware_capex_saved_usd: number;
+  };
+  pareto_council?: {
+    selected_scenario_id: string;
+    selected_scenario: {
+      label: string;
+      projected_yield_t_ha: number;
+      water_saved_pct: number;
+      net_profit_usd: number;
+      eu_mrl_compliance_score: number;
+    };
+    debate_log: string[];
+  };
+  bank_credit_report?: {
     agro_credit_score: number;
-    export_readiness: string;
+    risk_tier: string;
+    recommended_credit_limit_usd: number;
+    suggested_apr_pct: number;
+  };
+  parametric_insurance?: {
+    triggered: boolean;
+    auto_payout_usd: number;
+    trigger_events: string[];
+  };
+  safety_certificate?: {
+    substance: string;
+    status: string;
+    eu_export_safe: boolean;
   };
   executive_decision?: string;
-  models_used?: string[];
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_AI_CORE_URL || "http://localhost:8000";
@@ -28,24 +48,27 @@ const API_BASE = process.env.NEXT_PUBLIC_AI_CORE_URL || "http://localhost:8000";
 export default function AgroOSDashboard() {
   const [mode, setMode] = useState<Mode>("farmer");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<TwinResponse | null>(null);
+  const [result, setResult] = useState<DeepTechResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function runDigitalTwin() {
+  async function runDeepTechCouncil() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/satellite/live-analyze`, {
+      const res = await fetch(`${API_BASE}/api/v1/deeptech/full-council`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          parcel_id: mode === "farmer" ? "UZ-FERG-LIVE-01" : "UZ-SIRDARYO-CLUSTER-01",
-          region: mode === "farmer" ? "Fergana Valley" : "Sirdaryo Basin",
-          lat: mode === "farmer" ? 40.3864 : 40.8436,
-          lon: mode === "farmer" ? 71.7864 : 68.6617,
-          crop_type: "Winter Wheat",
-          area_ha: mode === "farmer" ? 60 : 1200,
+          parcel_id: mode === "ministry" ? "UZ-SIRDARYO-CLUSTER-01" : "UZ-FERG-050",
+          region: mode === "ministry" ? "Sirdaryo Basin" : "Fergana Valley",
+          lat: mode === "ministry" ? 40.8436 : 40.3864,
+          lon: mode === "ministry" ? 68.6617 : 71.7864,
+          crop_type: "Intensive Orchard / Cotton-Wheat",
+          area_ha: mode === "ministry" ? 1200 : 50,
           mode,
+          proposed_substance: "potassium_nitrate",
+          proposed_dose_per_ha: 10.0,
+          days_to_harvest: 45,
           use_llm: true,
         }),
       });
@@ -58,86 +81,107 @@ export default function AgroOSDashboard() {
     }
   }
 
-  const snap = result?.twin_snapshot;
+  const viot = result?.virtual_iot;
+  const pareto = result?.pareto_council;
+  const credit = result?.bank_credit_report;
+  const ins = result?.parametric_insurance;
+  const safety = result?.safety_certificate;
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-10">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-emerald-900/60 pb-6">
         <div>
           <p className="text-xs uppercase tracking-widest text-emerald-400">
-            Geo-Financial Digital Twin
+            NVIDIA Physical AI • Geo-Financial Digital Twin
           </p>
           <h1 className="text-3xl font-bold tracking-tight">
             TERRA-MIND AI <span className="text-emerald-400">AGRO-OS GLOBAL</span>
           </h1>
         </div>
         <div className="flex rounded-xl border border-emerald-800 bg-emerald-950/60 p-1">
-          <button
-            onClick={() => setMode("farmer")}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-              mode === "farmer"
-                ? "bg-emerald-500 text-emerald-950"
-                : "text-emerald-200 hover:text-white"
-            }`}
-          >
-            Fermer Rejimi (SaaS)
-          </button>
-          <button
-            onClick={() => setMode("ministry")}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-              mode === "ministry"
-                ? "bg-emerald-500 text-emerald-950"
-                : "text-emerald-200 hover:text-white"
-            }`}
-          >
-            Vazirlik Rejimi (GovTech)
-          </button>
+          {(
+            [
+              ["farmer", "Fermer / Klaster"],
+              ["ministry", "Vazirlik (GovTech)"],
+              ["bank", "Bank / FinTech"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setMode(id)}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                mode === id
+                  ? "bg-emerald-500 text-emerald-950"
+                  : "text-emerald-200 hover:text-white"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </header>
 
-      <section className="mt-8 grid gap-6 md:grid-cols-3">
+      <section className="mt-8 grid gap-5 md:grid-cols-4">
         <div className="rounded-2xl border border-emerald-900 bg-emerald-950/40 p-5">
-          <p className="text-xs text-emerald-300">NDVI / NDWI Holati</p>
-          <p className="mt-2 text-2xl font-semibold">
-            {snap ? `${snap.ndvi_mean} / ${snap.ndwi_mean}` : "0.39 / -0.11"}
+          <p className="text-xs text-emerald-300">Virtual IoT (10×10m)</p>
+          <p className="mt-2 text-xl font-semibold">
+            {viot ? `${viot.virtual_soil_moisture_pct}% namlik` : "—"}
           </p>
-          <p className="mt-1 text-xs text-amber-300">
-            {snap ? snap.stress_level : "Tahlil kutilmoqda"}
+          <p className="mt-1 text-xs text-emerald-200/70">
+            {viot
+              ? `EC: ${viot.virtual_soil_salinity_ec_dsm} dS/m • $${viot.hardware_capex_saved_usd.toLocaleString()} tejaldi`
+              : "Zero-Hardware Sensor"}
           </p>
         </div>
 
         <div className="rounded-2xl border border-emerald-900 bg-emerald-950/40 p-5">
-          <p className="text-xs text-emerald-300">Sof Moliyaviy Foyda (Net ROI)</p>
-          <p className="mt-2 text-2xl font-semibold text-emerald-400">
-            {snap ? `$${snap.net_financial_gain_usd.toLocaleString()}` : "—"}
+          <p className="text-xs text-emerald-300">Pareto Sof Foyda (45 kun)</p>
+          <p className="mt-2 text-xl font-semibold text-emerald-400">
+            {pareto ? `$${pareto.selected_scenario.net_profit_usd.toLocaleString()}` : "—"}
           </p>
           <p className="mt-1 text-xs text-emerald-200/70">
-            1C Tannarx + Hosil Saqlash Hisobi
+            {pareto
+              ? `Suv tejaldi: ${pareto.selected_scenario.water_saved_pct}% • EU MRL: ${pareto.selected_scenario.eu_mrl_compliance_score}`
+              : "Causal What-If + Game Theory"}
           </p>
         </div>
 
         <div className="rounded-2xl border border-emerald-900 bg-emerald-950/40 p-5">
-          <p className="text-xs text-emerald-300">Geo Agro-Kredit Skoringi</p>
-          <p className="mt-2 text-2xl font-semibold">
-            {snap ? `${snap.agro_credit_score} / 950` : "—"}
+          <p className="text-xs text-emerald-300">Bank Agro-Kredit Skoringi</p>
+          <p className="mt-2 text-xl font-semibold">
+            {credit ? `${credit.agro_credit_score} (${credit.risk_tier})` : "—"}
           </p>
           <p className="mt-1 text-xs text-emerald-200/70">
-            {snap ? snap.export_readiness : "GlobalG.A.P. & Subsidiya"}
+            {credit
+              ? `Limit: $${credit.recommended_credit_limit_usd.toLocaleString()} @ ${credit.suggested_apr_pct}%`
+              : "3-yillik Sentinel + 1C/Didox"}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-900 bg-emerald-950/40 p-5">
+          <p className="text-xs text-emerald-300">Parametrik Sug‘urta & Guardrail</p>
+          <p className="mt-2 text-xl font-semibold">
+            {safety ? safety.status : "—"}
+          </p>
+          <p className="mt-1 text-xs text-emerald-200/70">
+            {ins
+              ? `Sug‘urta trigger: ${ins.triggered ? `$${ins.auto_payout_usd.toLocaleString()}` : "Normada"}`
+              : "Symbolic Safety Gate"}
           </p>
         </div>
       </section>
 
       <section className="mt-8 rounded-2xl border border-emerald-900 bg-emerald-950/40 p-6">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-lg font-semibold">
-            5-Agent LangGraph Digital Twin Orkestratori
+            5-Engine DeepTech Council (Sentinel-2 + Virtual IoT + Pareto + FinTech + Nemotron)
           </h2>
           <button
-            onClick={runDigitalTwin}
+            onClick={runDeepTechCouncil}
             disabled={loading}
             className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
           >
-            {loading ? "NVIDIA Nemotron tahlil qilmoqda..." : "Digital Twin Tahlilini Ishga Tushirish"}
+            {loading ? "5 ta yadro ishlayapti..." : "DeepTech Kengashni Ishga Tushirish"}
           </button>
         </div>
 
