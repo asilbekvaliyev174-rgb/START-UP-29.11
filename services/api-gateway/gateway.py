@@ -408,6 +408,98 @@ def gw_ministry_demo_bundle():
     )
 
 
+# --- Global Crisis & International Standards Suite (Verra MRV, FAO Pest Radar, Trimble, Cold-Chain, WMO SPI/VHI, OGC/FX) ---
+for sub_dir in ("services/geo-engine", "services/erp-finance"):
+    sp = str(ROOT_DIR / sub_dir)
+    if sp not in sys.path:
+        sys.path.insert(0, sp)
+
+from cold_chain_monitor import evaluate_cold_chain_lot  # noqa: E402
+from drought_index_engine import compute_global_drought_indices  # noqa: E402
+from engines.carbon_mr_engine import compute_carbon_mrv_report  # noqa: E402
+from international_standards import convert_agro_units, convert_currency, gdpr_mask_pii, ogc_geojson_to_wkt  # noqa: E402
+from machinery_telemetry import analyze_machinery_telemetry  # noqa: E402
+from pest_outbreak_radar import evaluate_pest_outbreak_radar  # noqa: E402
+
+
+@gateway_app.post("/api/v1/global/carbon-mrv", response_model=APIResponse[dict[str, Any]])
+def gw_carbon_mrv(payload: dict[str, Any]):
+    return APIResponse(
+        data=compute_carbon_mrv_report(
+            farm_name=str(payload.get("farm_name", "Oltiariq Zamin Bog'lari FX")),
+            parcel_id=str(payload.get("parcel_id", "UZ-OLTIARIQ-04")),
+            area_ha=float(payload.get("area_ha", 50.0)),
+            tillage_practice=str(payload.get("tillage_practice", "no_till")),
+        )
+    )
+
+
+@gateway_app.post("/api/v1/global/pest-radar", response_model=APIResponse[dict[str, Any]])
+def gw_pest_radar(payload: dict[str, Any]):
+    return APIResponse(
+        data=evaluate_pest_outbreak_radar(
+            region=str(payload.get("region", "Farg'ona vodiysi")),
+            temp_c=float(payload.get("temp_c", 28.5)),
+            rh_pct=float(payload.get("rh_pct", 72.0)),
+            neighbor_camera_detections=int(payload.get("neighbor_camera_detections", 4)),
+        )
+    )
+
+
+@gateway_app.post("/api/v1/global/machinery-telemetry", response_model=APIResponse[dict[str, Any]])
+def gw_machinery_telemetry(payload: dict[str, Any]):
+    return APIResponse(
+        data=analyze_machinery_telemetry(
+            machine_id=str(payload.get("machine_id", "JD-8R-340-UZ01")),
+            worked_area_ha=float(payload.get("worked_area_ha", 48.0)),
+            diesel_consumed_l=float(payload.get("diesel_consumed_l", 690.0)),
+        )
+    )
+
+
+@gateway_app.post("/api/v1/global/cold-chain", response_model=APIResponse[dict[str, Any]])
+def gw_cold_chain(payload: dict[str, Any]):
+    return APIResponse(
+        data=evaluate_cold_chain_lot(
+            warehouse_id=str(payload.get("warehouse_id", "FERG-COLD-03")),
+            current_temp_c=float(payload.get("current_temp_c", 5.5)),
+            lot_tons=float(payload.get("lot_tons", 24.0)),
+        )
+    )
+
+
+@gateway_app.post("/api/v1/global/drought-index", response_model=APIResponse[dict[str, Any]])
+def gw_drought_index(payload: dict[str, Any]):
+    return APIResponse(
+        data=compute_global_drought_indices(
+            region=str(payload.get("region", "Sirdaryo Basin")),
+            precip_observed_mm=float(payload.get("precip_observed_mm", 38.0)),
+            ndvi_current=float(payload.get("ndvi_current", 0.34)),
+        )
+    )
+
+
+@gateway_app.post("/api/v1/global/units-currency", response_model=APIResponse[dict[str, Any]])
+def gw_units_currency(payload: dict[str, Any]):
+    fx = convert_currency(
+        float(payload.get("amount", 1000.0)),
+        str(payload.get("from_ccy", "USD")),
+        str(payload.get("to_ccy", "UZS")),
+    )
+    units = convert_agro_units(
+        area_ha=float(payload.get("area_ha", 50.0)),
+        temp_c=float(payload.get("temp_c", 24.0)),
+    )
+    ogc = ogc_geojson_to_wkt(
+        payload.get(
+            "geojson",
+            {"type": "Polygon", "coordinates": [[[71.78, 40.38], [71.79, 40.38], [71.79, 40.39], [71.78, 40.39], [71.78, 40.38]]]},
+        )
+    )
+    gdpr = gdpr_mask_pii({"farm": "Oltiariq FX", "phone": "+998901234567", "jshshir": "31204880120045"})
+    return APIResponse(data={"currency": fx, "units": units, "ogc": ogc, "gdpr_sample": gdpr})
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
