@@ -14,20 +14,26 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-# Ensure local ai-core modules resolve regardless of working directory
+# Ensure local ai-core and uzbekistan-govtech modules resolve regardless of working directory
 CURRENT_DIR = Path(__file__).resolve().parent
-if str(CURRENT_DIR) not in sys.path:
-    sys.path.insert(0, str(CURRENT_DIR))
+UZ_GOVTECH_DIR = CURRENT_DIR.parent / "uzbekistan-govtech"
+for p in (str(CURRENT_DIR), str(UZ_GOVTECH_DIR)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
 
+from cooperative_aggregator import aggregate_cluster_export_lot, aggregate_group_buy_order
 from geo_engine import DigitalTwinStore
 from model_router import NemotronModelRouter, TaskComplexity
 from orchestrator import AgroOSOrchestrator
 from satellite_connector import fetch_agro_weather_et0, fetch_sentinel2_scene
+from subsidy_autopilot import evaluate_uzbekistan_subsidies
+from uzbek_voice_assistant import UzbekistanGovTechLedger, parse_uzbek_voice_message
+from water_quota_engine import FarmWaterRequest, compute_siu_water_schedule
 
 app = FastAPI(
-    title="TERRA-MIND AI (AGRO-OS GLOBAL) — AI Core",
-    description="Geo-Financial Digital Twin & Autonomous NVIDIA Nemotron Multi-Agent API",
-    version="0.2.0",
+    title="TERRA-MIND AI (AGRO-OS GLOBAL) — AI Core & Uzbekistan GovTech",
+    description="Geo-Financial Digital Twin, NVIDIA Nemotron Multi-Agent Council & National GovTech API",
+    version="0.4.0-uzbekistan-govtech",
 )
 
 app.add_middleware(
@@ -40,6 +46,7 @@ app.add_middleware(
 
 router_service = NemotronModelRouter()
 twin_store = DigitalTwinStore()
+uz_ledger = UzbekistanGovTechLedger()
 orchestrator = AgroOSOrchestrator(router=router_service, store=twin_store)
 
 
@@ -87,18 +94,75 @@ class LiveSatelliteAnalyzeRequest(BaseModel):
     use_llm: bool = True
 
 
+class SubsidyAutopilotRequest(BaseModel):
+    farm_name: str = "Oltiariq Zamin Bog'lari FX"
+    inn: str = "309845112"
+    district: str = "Oltiariq tumani (Farg'ona)"
+    parcel_id: str = "UZ-OLTIARIQ-04"
+    area_ha: float = Field(default=50.0, gt=0)
+    crop_type: str = "Uzumzor va G'alla"
+    ndvi_live: float = 0.38
+    ndwi_live: float = -0.14
+    salinity_ec_dsm: float = 4.2
+    has_drip_plan: bool = True
+    has_laser_leveling_plan: bool = True
+    tax_debt_uzs: float = 0.0
+
+
+class WaterQuotaFarmInput(BaseModel):
+    farm_id: str
+    farm_name: str
+    area_ha: float
+    crop_type: str
+    ndwi_live: float
+
+
+class WaterQuotaRequest(BaseModel):
+    district: str = "Oltiariq tumani (Farg'ona)"
+    siu_name: str = "Oltiariq-Quva SIU #3"
+    canal_available_m3: float = 120_000.0
+    canal_flow_l_s: float = 280.0
+    farms: list[WaterQuotaFarmInput]
+
+
+class GroupBuyRequest(BaseModel):
+    district: str = "Oltiariq tumani (Farg'ona)"
+    product_name: str = "Ammiakli selitra (Maxam-Chirchiq)"
+    retail_price_uzs_per_ton: float = 4_200_000.0
+    farmer_orders: list[dict[str, Any]]
+
+
+class ClusterExportRequest(BaseModel):
+    district: str = "Oltiariq tumani (Farg'ona)"
+    crop_type: str = "Oltiariq Rizamat uzumi"
+    target_market: str = "EU / BAA (Dubai)"
+    domestic_price_usd_t: float = 700.0
+    export_fob_price_usd_t: float = 1_250.0
+    farmer_lots: list[dict[str, Any]]
+
+
+class UzbekVoiceRequest(BaseModel):
+    transcript_uz: str
+    district: str = "Oltiariq tumani (Farg'ona)"
+    farm_name: str = "Oltiariq Zamin Bog'lari FX"
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "TERRA-MIND AI (AGRO-OS GLOBAL) AI Core",
-        "version": "0.3.0-deeptech",
+        "version": "0.4.0-uzbekistan-govtech",
         "engines": [
             "causal_digital_twin_fao56",
             "zero_hardware_virtual_iot",
             "pareto_game_theory_council",
             "agro_fintech_scoring_insurance",
             "deterministic_symbolic_guardrails",
+            "uz_subsidy_autopilot",
+            "uz_siu_water_quota",
+            "uz_cooperative_b2b_exchange",
+            "uz_voice_agronomist_1c",
         ],
         "skills_loaded": sorted(orchestrator.skills.keys()),
         "router": router_service.describe_routes(),
@@ -164,6 +228,52 @@ def live_satellite_analyze(req: LiveSatelliteAnalyzeRequest) -> dict[str, Any]:
         return dict(result)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/uz/subsidy-autopilot")
+def uz_subsidy_autopilot(req: SubsidyAutopilotRequest) -> dict[str, Any]:
+    return evaluate_uzbekistan_subsidies(**req.model_dump())
+
+
+@app.post("/api/v1/uz/water-quota")
+def uz_water_quota(req: WaterQuotaRequest) -> dict[str, Any]:
+    farms = [FarmWaterRequest(**f.model_dump()) for f in req.farms]
+    return compute_siu_water_schedule(
+        district=req.district,
+        siu_name=req.siu_name,
+        canal_available_m3=req.canal_available_m3,
+        canal_flow_l_s=req.canal_flow_l_s,
+        farms=farms,
+    )
+
+
+@app.post("/api/v1/uz/cooperative/group-buy")
+def uz_group_buy(req: GroupBuyRequest) -> dict[str, Any]:
+    return aggregate_group_buy_order(**req.model_dump())
+
+
+@app.post("/api/v1/uz/cooperative/export-lot")
+def uz_export_lot(req: ClusterExportRequest) -> dict[str, Any]:
+    return aggregate_cluster_export_lot(**req.model_dump())
+
+
+@app.post("/api/v1/uz/voice-assistant")
+def uz_voice_assistant(req: UzbekVoiceRequest) -> dict[str, Any]:
+    return parse_uzbek_voice_message(
+        transcript_uz=req.transcript_uz,
+        district=req.district,
+        farm_name=req.farm_name,
+        ledger=uz_ledger,
+    )
+
+
+@app.get("/api/v1/uz/district-dashboard/{district}")
+def uz_district_dashboard(district: str) -> dict[str, Any]:
+    return {
+        "platform": "TERRA-MIND AI (AGRO-OS O'ZBEKISTON)",
+        "district_telemetry": uz_ledger.get_district_dashboard(district),
+        "global_twin_telemetry": twin_store.get_govtech_summary(),
+    }
 
 
 @app.get("/api/v1/govtech/summary")
