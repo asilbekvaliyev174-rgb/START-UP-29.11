@@ -1,201 +1,180 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { Check, Satellite, ShieldCheck, Landmark, Sprout, Banknote, Beef } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
+import { Badge, Card } from "@/components/ui/primitives";
 
-type Mode = "farmer" | "ministry" | "bank";
+const PRICING_TIERS = [
+  {
+    name: "Starter",
+    price: "$29 / oy",
+    target: "Kichik fermerlar (5–30 ga)",
+    features: [
+      "Ovozli O‘zbekcha AI Agronom & 1C Jurnal",
+      "Sentinel-2 NDVI/NDWI haftalik monitoring",
+      "One-Click Davlat Subsidiya tekshiruvi",
+      "Group-Buy ulgurji o‘g‘it xaridi",
+    ],
+    highlighted: false,
+  },
+  {
+    name: "Pro Farm",
+    price: "$149 / oy",
+    target: "O‘rta fermer & Bog‘/Issiqxona (30–300 ga)",
+    features: [
+      "Zero-Hardware 10×10m Virtual IoT (Namlik & Sho‘rlanish)",
+      "45 kunlik FAO-56 Causal What-If simulyator",
+      "Pareto 5-Agent Kengashi + Symbolic Safety Gate",
+      "Chorva TMR & Issiqxona VPD/CO₂ moduli",
+    ],
+    highlighted: true,
+  },
+  {
+    name: "Enterprise Cluster",
+    price: "$890 / oy",
+    target: "Agro-Klasterlar & Eksportyorlar (300–25 000 ga)",
+    features: [
+      "Offline Desktop (Tauri + DuckDB + 1C/Didox/Soliq)",
+      "Farm-to-Fork Blockchain/QR Pasport & EU MRL",
+      "Verra Carbon Credits + Yoqilg‘i anti-theft auditi",
+      "Dedikatsiyalangan NVIDIA NIM / Brev GPU tezlashtirish",
+    ],
+    highlighted: false,
+  },
+  {
+    name: "Government",
+    price: "Custom SLA",
+    target: "Vazirliklar, Hokimiyatlar & Banklar",
+    features: [
+      "Respublika / Viloyat 3D GIS Oziq-ovqat Xavfsizligi",
+      "SIU Suv Limiti & Navbat Adolati + SMS/Telegram",
+      "Satellite Proof-of-Work Subsidiya Anti-Fraud Auditi",
+      "Bank Agro-Credit Score API & Parametrik Sug‘urta",
+    ],
+    highlighted: false,
+  },
+];
 
-interface DeepTechResponse {
-  satellite_meta?: { scene_id?: string; cloud_cover_pct?: number; ndvi_live?: number };
-  virtual_iot?: {
-    virtual_soil_moisture_pct: number;
-    virtual_soil_salinity_ec_dsm: number;
-    salinity_class: string;
-    canopy_heat_stress_index: number;
-    hardware_capex_saved_usd: number;
-  };
-  pareto_council?: {
-    selected_scenario_id: string;
-    selected_scenario: {
-      label: string;
-      projected_yield_t_ha: number;
-      water_saved_pct: number;
-      net_profit_usd: number;
-      eu_mrl_compliance_score: number;
-    };
-    debate_log: string[];
-  };
-  bank_credit_report?: {
-    agro_credit_score: number;
-    risk_tier: string;
-    recommended_credit_limit_usd: number;
-    suggested_apr_pct: number;
-  };
-  parametric_insurance?: {
-    triggered: boolean;
-    auto_payout_usd: number;
-    trigger_events: string[];
-  };
-  safety_certificate?: {
-    substance: string;
-    status: string;
-    eu_export_safe: boolean;
-  };
-  executive_decision?: string;
-}
-
-const API_BASE = process.env.NEXT_PUBLIC_AI_CORE_URL || "http://localhost:8000";
-
-export default function AgroOSDashboard() {
-  const [mode, setMode] = useState<Mode>("farmer");
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<DeepTechResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function runDeepTechCouncil() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/deeptech/full-council`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          parcel_id: mode === "ministry" ? "UZ-SIRDARYO-CLUSTER-01" : "UZ-FERG-050",
-          region: mode === "ministry" ? "Sirdaryo Basin" : "Fergana Valley",
-          lat: mode === "ministry" ? 40.8436 : 40.3864,
-          lon: mode === "ministry" ? 68.6617 : 71.7864,
-          crop_type: "Intensive Orchard / Cotton-Wheat",
-          area_ha: mode === "ministry" ? 1200 : 50,
-          mode,
-          proposed_substance: "potassium_nitrate",
-          proposed_dose_per_ha: 10.0,
-          days_to_harvest: 45,
-          use_llm: true,
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setResult(await res.json());
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Connection error");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const viot = result?.virtual_iot;
-  const pareto = result?.pareto_council;
-  const credit = result?.bank_credit_report;
-  const ins = result?.parametric_insurance;
-  const safety = result?.safety_certificate;
+export default function GlobalSaaSLandingPage() {
+  const { t } = useLocale();
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-emerald-900/60 pb-6">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-emerald-400">
-            NVIDIA Physical AI • Geo-Financial Digital Twin
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight">
-            TERRA-MIND AI <span className="text-emerald-400">AGRO-OS GLOBAL</span>
-          </h1>
+    <main className="mx-auto max-w-7xl px-6 py-12">
+      {/* Hero */}
+      <section className="rounded-3xl border border-emerald-800/60 bg-gradient-to-br from-emerald-950/90 via-[#071913] to-[#06110d] p-8 md:p-14">
+        <Badge>{t.hero.badge}</Badge>
+        <h1 className="mt-5 max-w-4xl text-3xl font-extrabold leading-tight tracking-tight text-white md:text-5xl">
+          {t.hero.title}
+        </h1>
+        <p className="mt-4 max-w-2xl text-base text-emerald-100/80 md:text-lg">
+          {t.hero.subtitle}
+        </p>
+
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link
+            href="/dashboard"
+            className="rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-emerald-950 transition hover:bg-emerald-400"
+          >
+            {t.hero.ctaPrimary}
+          </Link>
+          <Link
+            href="/map"
+            className="rounded-xl border border-emerald-700 bg-emerald-950/60 px-6 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-900/70"
+          >
+            {t.hero.ctaSecondary}
+          </Link>
+          <Link
+            href="/ai-chat"
+            className="rounded-xl border border-emerald-800/80 px-6 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-950"
+          >
+            {t.nav.aiChat}
+          </Link>
         </div>
-        <div className="flex rounded-xl border border-emerald-800 bg-emerald-950/60 p-1">
-          {(
-            [
-              ["farmer", "Fermer / Klaster"],
-              ["ministry", "Vazirlik (GovTech)"],
-              ["bank", "Bank / FinTech"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              onClick={() => setMode(id)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                mode === id
-                  ? "bg-emerald-500 text-emerald-950"
-                  : "text-emerald-200 hover:text-white"
-              }`}
-            >
-              {label}
-            </button>
+
+        {/* Impact Strip */}
+        <div className="mt-10 grid gap-4 border-t border-emerald-800/50 pt-8 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["18.5% – 22%", "Suv resurslari tejalishi (SIU + FAO-56)"],
+            ["$750 / ga", "Zero-Hardware Virtual IoT CapEx tejalishi"],
+            ["462% ROI", "Pareto 5-Agent Kengashi sof foydasi"],
+            ["100% EU MRL", "Symbolic Agro-Safety Guardrail kafolati"],
+          ].map(([val, desc]) => (
+            <div key={val}>
+              <p className="text-2xl font-extrabold text-emerald-400">{val}</p>
+              <p className="mt-1 text-xs text-emerald-200/75">{desc}</p>
+            </div>
           ))}
-        </div>
-      </header>
-
-      <section className="mt-8 grid gap-5 md:grid-cols-4">
-        <div className="rounded-2xl border border-emerald-900 bg-emerald-950/40 p-5">
-          <p className="text-xs text-emerald-300">Virtual IoT (10×10m)</p>
-          <p className="mt-2 text-xl font-semibold">
-            {viot ? `${viot.virtual_soil_moisture_pct}% namlik` : "—"}
-          </p>
-          <p className="mt-1 text-xs text-emerald-200/70">
-            {viot
-              ? `EC: ${viot.virtual_soil_salinity_ec_dsm} dS/m • $${viot.hardware_capex_saved_usd.toLocaleString()} tejaldi`
-              : "Zero-Hardware Sensor"}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-900 bg-emerald-950/40 p-5">
-          <p className="text-xs text-emerald-300">Pareto Sof Foyda (45 kun)</p>
-          <p className="mt-2 text-xl font-semibold text-emerald-400">
-            {pareto ? `$${pareto.selected_scenario.net_profit_usd.toLocaleString()}` : "—"}
-          </p>
-          <p className="mt-1 text-xs text-emerald-200/70">
-            {pareto
-              ? `Suv tejaldi: ${pareto.selected_scenario.water_saved_pct}% • EU MRL: ${pareto.selected_scenario.eu_mrl_compliance_score}`
-              : "Causal What-If + Game Theory"}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-900 bg-emerald-950/40 p-5">
-          <p className="text-xs text-emerald-300">Bank Agro-Kredit Skoringi</p>
-          <p className="mt-2 text-xl font-semibold">
-            {credit ? `${credit.agro_credit_score} (${credit.risk_tier})` : "—"}
-          </p>
-          <p className="mt-1 text-xs text-emerald-200/70">
-            {credit
-              ? `Limit: $${credit.recommended_credit_limit_usd.toLocaleString()} @ ${credit.suggested_apr_pct}%`
-              : "3-yillik Sentinel + 1C/Didox"}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-900 bg-emerald-950/40 p-5">
-          <p className="text-xs text-emerald-300">Parametrik Sug‘urta & Guardrail</p>
-          <p className="mt-2 text-xl font-semibold">
-            {safety ? safety.status : "—"}
-          </p>
-          <p className="mt-1 text-xs text-emerald-200/70">
-            {ins
-              ? `Sug‘urta trigger: ${ins.triggered ? `$${ins.auto_payout_usd.toLocaleString()}` : "Normada"}`
-              : "Symbolic Safety Gate"}
-          </p>
         </div>
       </section>
 
-      <section className="mt-8 rounded-2xl border border-emerald-900 bg-emerald-950/40 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">
-            5-Engine DeepTech Council (Sentinel-2 + Virtual IoT + Pareto + FinTech + Nemotron)
-          </h2>
-          <button
-            onClick={runDeepTechCouncil}
-            disabled={loading}
-            className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
-          >
-            {loading ? "5 ta yadro ishlayapti..." : "DeepTech Kengashni Ishga Tushirish"}
-          </button>
+      {/* 4 Multi-Tenant Roles Overview */}
+      <section className="mt-14">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+          {[
+            { icon: Landmark, title: t.roles.govtech, desc: "Respublika/viloyat GIS xaritasi, suv balansi, subsidiya auditi va oziq-ovqat xavfsizligi." },
+            { icon: Sprout, title: t.roles.farm, desc: "Dala konturlari, live Sentinel-2 NDVI/NDWI, texnika GPS va 1C tannarx hisobi." },
+            { icon: Beef, title: t.roles.livestock, desc: "Chorva TMR ozuqa kalkulyatori, sut/go‘sht marjasi, issiqxona VPD/CO₂ va sovuq ogohlantirishi." },
+            { icon: Banknote, title: t.roles.fintech, desc: "300–950 Bank Agro-Credit Score, parametrik sug‘urta triggeri va B2B eksport birjasi." },
+          ].map(({ icon: Icon, title, desc }) => (
+            <Card key={title}>
+              <Icon className="h-6 w-6 text-emerald-400" />
+              <h3 className="mt-3 text-base font-bold text-white">{title}</h3>
+              <p className="mt-2 text-xs leading-relaxed text-emerald-100/75">{desc}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {/* Pricing Tiers */}
+      <section className="mt-16">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-2xl font-bold text-white md:text-3xl">{t.pricingTitle}</h2>
+          <div className="flex items-center gap-2 text-xs text-emerald-300">
+            <Satellite className="h-4 w-4" />
+            <span>UZ • MENA • EU • USA SaaS Ready</span>
+            <ShieldCheck className="ml-2 h-4 w-4" />
+            <span>NVIDIA Inception Architecture</span>
+          </div>
         </div>
 
-        {error && (
-          <p className="mt-4 rounded-lg bg-red-950/60 p-3 text-sm text-red-300">
-            Xato: {error}
-          </p>
-        )}
-
-        {result?.executive_decision && (
-          <div className="mt-5 whitespace-pre-wrap rounded-xl border border-emerald-800/70 bg-black/30 p-4 text-sm leading-relaxed text-emerald-100">
-            {result.executive_decision}
-          </div>
-        )}
+        <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          {PRICING_TIERS.map((tier) => (
+            <Card
+              key={tier.name}
+              className={
+                tier.highlighted
+                  ? "border-emerald-400 bg-emerald-950/70 ring-1 ring-emerald-400/50"
+                  : ""
+              }
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold text-white">{tier.name}</h3>
+                {tier.highlighted && <Badge>Eng mashhur</Badge>}
+              </div>
+              <p className="mt-3 text-3xl font-extrabold text-emerald-400">{tier.price}</p>
+              <p className="mt-1 text-xs text-emerald-200/70">{tier.target}</p>
+              <ul className="mt-5 space-y-2.5 text-xs text-emerald-100/90">
+                {tier.features.map((f) => (
+                  <li key={f} className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/dashboard"
+                className={`mt-6 block w-full rounded-xl py-2.5 text-center text-xs font-bold transition ${
+                  tier.highlighted
+                    ? "bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+                    : "border border-emerald-700 text-emerald-100 hover:bg-emerald-900/60"
+                }`}
+              >
+                Boshlash →
+              </Link>
+            </Card>
+          ))}
+        </div>
       </section>
     </main>
   );
