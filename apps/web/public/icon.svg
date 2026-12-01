@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <circle cx="256" cy="256" r="244" fill="#0b192c" stroke="#0ea5e9" stroke-width="24"/>
+  <text x="256" y="252" text-anchor="middle" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="112" letter-spacing="4">START</text>
+  <path d="M168 308 L256 364 L344 308" fill="none" stroke="#10b981" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M196 362 L256 400 L316 362" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
