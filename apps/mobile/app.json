@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "TERRA-MIND AGRO-OS",
+    "slug": "agro-os-mobile",
+    "version": "0.5.0",
+    "orientation": "portrait",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "ai.terramind.agroos.mobile",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Ovozli AI agronom va buxgalter uchun mikrofon zarur.",
+        "NSCameraUsageDescription": "Barg, meva va tuproqni NVIDIA Vision AI bilan skanerlash uchun kamera zarur.",
+        "NSLocationWhenInUseUsageDescription": "Dala chegarasini (GeoJSON) oflayn GPS orqali chizish uchun joylashuv zarur."
+      }
+    },
+    "android": {
+      "package": "ai.terramind.agroos.mobile",
+      "permissions": [
+        "RECORD_AUDIO",
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
+    }
+  }
+}

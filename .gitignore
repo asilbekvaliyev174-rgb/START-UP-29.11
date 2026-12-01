@@ -1,35 +1,34 @@
-# Gradle files
-.gradle/
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Secrets & Environment
+.env
+.env.local
+*.env
+!.env.example
+
+# Node / Next.js / Mobile
+node_modules/
+.next/
+out/
+.expo/
+dist/
 build/
-.kotlin/
 
-# Local configuration file (sdk path, etc)
-local.properties
+# Desktop / Tauri / DuckDB local data
+target/
+*.duckdb
+*.duckdb.wal
+*.sqlite3
 
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
-captures/
-.externalNativeBuild/
-.cxx/
-*.aab
-*.apk
-output-metadata.json
-
-# IntelliJ
-*.iml
+# OS / IDE
+.DS_Store
+.vscode/
 .idea/
-misc.xml
-deploymentTargetDropDown.xml
-render.experimental.xml
 
-# Keystore files
-*.jks
-*.keystore
-
-# Google Services (e.g. APIs or Firebase)
-google-services.json
-
-# Android Profiling
-*.hprof
+# Cloned external NVIDIA reference blueprints
+vendor/

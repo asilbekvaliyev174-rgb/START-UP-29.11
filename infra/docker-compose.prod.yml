@@ -1,0 +1,66 @@
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - api-gateway
+      - web
+    restart: always
+
+  api-gateway:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes:
+      - ..:/app
+      - agro_duckdb:/app/data
+    env_file:
+      - ../.env
+    environment:
+      - DATABASE_URL=postgresql://agro_admin:${POSTGRES_PASSWORD:-agro_secure_2026}@postgres:5432/agro_os
+      - REDIS_URL=redis://redis:6379/0
+    command: >
+      sh -c "pip install -q -r services/ai-core/requirements.txt &&
+             python services/api-gateway/gateway.py"
+    depends_on:
+      - postgres
+      - redis
+    restart: always
+
+  web:
+    image: node:22-alpine
+    working_dir: /app/apps/web
+    volumes:
+      - ..:/app
+    environment:
+      - NEXT_PUBLIC_AI_CORE_URL=https://api.agro-os.global
+    command: sh -c "npm ci && npm run build && npm run start"
+    depends_on:
+      - api-gateway
+    restart: always
+
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_USER: agro_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agro_secure_2026}
+      POSTGRES_DB: agro_os
+    volumes:
+      - agro_postgis:/var/lib/postgresql/data
+    restart: always
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - agro_redis:/data
+    restart: always
+
+volumes:
+  agro_duckdb:
+  agro_postgis:
+  agro_redis:

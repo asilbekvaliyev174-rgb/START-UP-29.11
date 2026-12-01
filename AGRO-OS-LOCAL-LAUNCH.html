@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TERRA-MIND AI (AGRO-OS GLOBAL) — Lokal Ishlaydigan Versiya</title>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #090b0e; --surface: #111418; --elev: #171b21; --border: #232830;
+      --text: #f3f5f7; --muted: #94a0b2; --accent: #10b981; --accent-ink: #022c22;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --surface: #ffffff; --elev: #f1f5f9; --border: #e2e8f0;
+      --text: #0f172a; --muted: #475569; --accent: #059669; --accent-ink: #ffffff;
+    }
+    [data-theme="daylight"] {
+      --bg: #ffffff; --surface: #ffffff; --elev: #f3f4f6; --border: #0f172a;
+      --text: #000000; --muted: #1f2937; --accent: #047857; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .shell { display: flex; min-height: 100vh; }
+    aside { width: 235px; background: var(--surface); border-right: 1px solid var(--border); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+    @media (max-width: 820px) { aside { display: none; } }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+    .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 900; font-size: 12px; }
+    .navbtn { width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .navbtn.active { background: var(--accent); color: var(--accent-ink); font-weight: 800; }
+    main { flex: 1; display: flex; flex-direction: column; }
+    header { height: 56px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .content { padding: 22px; max-width: 1180px; width: 100%; margin: 0 auto; }
+    .btn { cursor: pointer; border: 1px solid var(--border); background: var(--elev); color: var(--text); padding: 8px 13px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    [data-theme="daylight"] .card { border-width: 2px; }
+    .label { font-size: 12px; color: var(--muted); }
+    .val { font-size: 26px; font-weight: 800; color: var(--accent); margin: 8px 0 4px; }
+    .sub { font-size: 11px; color: var(--muted); }
+    .log { background: var(--elev); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 12px; white-space: pre-wrap; margin-top: 12px; line-height: 1.5; }
+    input[type="text"], textarea { width: 100%; background: var(--elev); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px; font-size: 13px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); margin: 8px 0; }
+    svg.gis { width: 100%; height: 320px; border-radius: 12px; border: 1px solid var(--border); background: linear-gradient(135deg, #14532d, #3f6212, #713f12); cursor: crosshair; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><div class="logo">TM</div><div>TERRA-MIND AI<div style="font-size:10px;color:var(--accent)">AGRO-OS GLOBAL</div></div></div>
+      <button class="navbtn active" onclick="openTab('ministry', this)">1. Vazirlik Taqdimoti (GovTech)</button>
+      <button class="navbtn" onclick="openTab('map', this)">2. Raqamli Dala (GIS Xarita)</button>
+      <button class="navbtn" onclick="openTab('voice', this)">3. Ovozli AI & 1C Buxgalter</button>
+      <button class="navbtn" onclick="openTab('finance', this)">4. Subsidiya & Bank Skoring</button>
+      <button class="navbtn" onclick="openTab('market', this)">5. Agro-Birja & QR Pasport</button>
+      <div style="margin-top:auto;font-size:11px;color:var(--muted);padding-top:12px;border-top:1px solid var(--border)">
+        100% Lokal Ishlaydi • Internet shart emas
+      </div>
+    </aside>
+
+    <main>
+      <header>
+        <div style="font-size:13px;font-weight:700">Farg‘ona viloyati — Oltiariq tumani (Pilot)</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn" onclick="document.documentElement.dataset.theme='dark'">Tungi</button>
+          <button class="btn" onclick="document.documentElement.dataset.theme='light'">Yorug‘</button>
+          <button class="btn" onclick="document.documentElement.dataset.theme='daylight'">☀️ Quyosh</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- TAB 1: MINISTRY GOVTECH -->
+        <section id="tab-ministry">
+          <div class="grid4">
+            <div class="card"><div class="label">Satellite Proof-of-Subsidy</div><div class="val mono">500 mln</div><div class="sub">TASDIQLANDI • NDVI 0.21 → 0.54</div></div>
+            <div class="card"><div class="label">Suv Samaradorligi ($/m³)</div><div class="val mono">$1.30/m³</div><div class="sub">Reyting: A • 22% suv tejaldi</div></div>
+            <div class="card"><div class="label">"Oq" Buxgalteriya Rag‘bati</div><div class="val mono">+85 ball</div><div class="sub">Kredit: 627 → 712 • -2.5% APR</div></div>
+            <div class="card"><div class="label">Oziq-Ovqat Xavfsizligi</div><div class="val mono">93.2/100</div><div class="sub">Agroportal • E-IJARA • Soliq READY</div></div>
+          </div>
+          <div class="card">
+            <h3 style="font-size:15px">Oziq-Ovqat Balansi va Narx Barqarorligi Radari (Farg‘ona)</h3>
+            <table>
+              <thead><tr><th>Mahsulot</th><th>Kutilayotgan Hosil</th><th>Ichki Ehtiyoj</th><th>Vazirlik Signali</th></tr></thead>
+              <tbody>
+                <tr><td>Piyoz (Onion)</td><td class="mono">148,000 t</td><td class="mono">110,000 t</td><td style="color:#10b981;font-weight:700">EXPORT_SURPLUS (+38,000 t)</td></tr>
+                <tr><td>Kartoshka (Potato)</td><td class="mono">182,000 t</td><td class="mono">205,000 t</td><td style="color:#f59e0b;font-weight:700">DEFICIT (-23,000 t • Zaxira kerak)</td></tr>
+                <tr><td>Bug‘doy (Wheat)</td><td class="mono">695,000 t</td><td class="mono">640,000 t</td><td style="color:#10b981;font-weight:700">BALANCED (Barqaror)</td></tr>
+                <tr><td>Uzum va Meva</td><td class="mono">310,000 t</td><td class="mono">195,000 t</td><td style="color:#10b981;font-weight:700">EXPORT_SURPLUS (+115,000 t)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB 2: INTERACTIVE GIS MAP & WHAT-IF -->
+        <section id="tab-map" style="display:none">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <h3>Interaktiv GIS Xarita (Ustiga bosib dala konturini chizing)</h3>
+              <div><span class="mono" id="gisArea">Maydon: 50.0 ga</span> <button class="btn" onclick="clearPoly()">Tozalash</button></div>
+            </div>
+            <svg class="gis" viewBox="0 0 640 320" id="gisSvg" onclick="addPoint(event)">
+              <polygon id="gisPoly" points="120,60 440,80 480,250 160,260" fill="rgba(163,230,53,0.35)" stroke="#a3e635" stroke-width="2.5"></polygon>
+            </svg>
+            <div style="margin-top:14px">
+              <div class="label">FAO-56 What-If Simulyator — Suv tejash: <b class="mono" id="wPct">22%</b></div>
+              <input type="range" min="0" max="30" value="22" oninput="simWhatIf(this.value)" />
+              <div class="log mono" id="wLog">45-kunlik Sof Foyda: $60,796 | Virtual IoT: 29.6% namlik, EC 4.2 dS/m ($37,500 datchik tejaldi)</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: UZBEK VOICE AI & 1C -->
+        <section id="tab-voice" style="display:none">
+          <div class="card">
+            <h3>Ovozli O‘zbekcha AI Agronom va 1C Buxgalter</h3>
+            <p class="sub" style="margin:6px 0 10px">Matnni tahrirlang yoki tayyor namunani yuboring — tizim 1C jurnal, agro-karta va kasallik tashxisini darhol chiqaradi:</p>
+            <textarea id="voiceIn" rows="3">Bugun 5-konturga 300 kg selitra sepildi, 1.5 mln so'm ketdi, barglarda sariq dog' bor</textarea>
+            <button class="btn btn-primary" style="margin-top:10px" onclick="runVoice()">🎙 1C Jurnal + AI Agronomga Yuborish</button>
+            <div class="log mono" id="voiceOut">Natija shu yerda ko‘rinadi...</div>
+          </div>
+        </section>
+
+        <!-- TAB 4: SUBSIDY & BANK -->
+        <section id="tab-finance" style="display:none">
+          <div class="card">
+            <h3>3-Qadamli Davlat Subsidiyasi Avtopiloti (50 ga)</h3>
+            <div class="val mono" style="margin:12px 0">775,000,000 so‘m ($60,311)</div>
+            <p class="sub">Tomchilatib sug‘orish (500 mln) + Lazerli tekislash (175 mln) + Melioratsiya (100 mln) + 900 mln 14% imtiyozli kredit</p>
+            <button class="btn btn-primary" style="margin-top:14px" onclick="document.getElementById('subOut').textContent='✓ SATELLITE PROOF-OF-WORK: UZ-SAT-POW-70739663341BEBCC\n✓ Ariza Agrosubsidiya AT ga muvaffaqiyatli tayyorlandi!'">1-Klikda Subsidiya Arizasini Tasdiqlash</button>
+            <div class="log mono" id="subOut">Holat: Tekshirishga tayyor</div>
+          </div>
+        </section>
+
+        <!-- TAB 5: MARKET & QR -->
+        <section id="tab-market" style="display:none">
+          <div class="grid4">
+            <div class="card"><div class="label">Group-Buy Chegirma (44 t)</div><div class="val mono">-15%</div><div class="sub">27,720,000 so‘m tejaldi</div></div>
+            <div class="card"><div class="label">EU / BAA Eksport Marjasi</div><div class="val mono">+$9,680</div><div class="sub">22 t Oltiariq Rizamat uzumi</div></div>
+            <div class="card"><div class="label">Verra Carbon Credits</div><div class="val mono">+$3,492</div><div class="sub">No-Till + Organik MRV</div></div>
+            <div class="card"><div class="label">Farm-to-Fork QR Pasport</div><div class="val mono">EU PASS</div><div class="sub">AGRO-F2F-0CA2F0CBD675</div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function openTab(id, btn) {
+      ['ministry','map','voice','finance','market'].forEach(t => document.getElementById('tab-'+t).style.display = t===id ? 'block' : 'none');
+      document.querySelectorAll('.navbtn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    let pts = [[120,60],[440,80],[480,250],[160,260]];
+    function renderPoly() {
+      document.getElementById('gisPoly').setAttribute('points', pts.map(p => p.join(',')).join(' '));
+      let s = 0;
+      for (let i=0;i<pts.length;i++){const j=(i+1)%pts.length; s+=pts[i][0]*pts[j][1]-pts[j][0]*pts[i][1];}
+      const ha = pts.length >= 3 ? (Math.abs(s)/2/1150).toFixed(1) : '0.0';
+      document.getElementById('gisArea').textContent = 'Maydon: ' + ha + ' ga';
+    }
+    function addPoint(e) {
+      const r = e.currentTarget.getBoundingClientRect();
+      pts.push([Math.round(((e.clientX-r.left)/r.width)*640), Math.round(((e.clientY-r.top)/r.height)*320)]);
+      renderPoly();
+    }
+    function clearPoly() { pts = []; renderPoly(); }
+    function simWhatIf(v) {
+      const p = Number(v);
+      document.getElementById('wPct').textContent = p + '%';
+      document.getElementById('wLog').textContent = `45-kunlik Sof Foyda: $${(51200+p*436).toLocaleString()} | Suv iqtisodi: ${(p*340).toLocaleString()} m³ | EU MRL: ${p>=15?'0.94 PASS':'0.82'}`;
+    }
+    function runVoice() {
+      const txt = document.getElementById('voiceIn').value;
+      const k = (txt.match(/(\d+)\s*-?\s*kontur/i) || [,'Asosiy'])[1];
+      const hasYellow = /sariq|dog|kasal/i.test(txt);
+      document.getElementById('voiceOut').textContent =
+        `✓ 1C Jurnalga yozildi (${k}-kontur): "${txt}"\n` +
+        `✓ Agro-texnologik karta yangilandi\n` +
+        (hasYellow ? `⚠ AI Agronom: Bargda sariq dog‘ aniqlandi — NVIDIA Vision tahlili uchun rasm yuklang (EU MRL-xavfsiz kaliy/temir xelat tavsiya etiladi).` : `✓ Barcha agro-ko‘rsatkichlar me'yorda.`);
+    }
+  </script>
+</body>
+</html>

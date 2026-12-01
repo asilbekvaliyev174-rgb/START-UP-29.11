@@ -1,0 +1,17 @@
+{
+  "name": "agro-os-desktop",
+  "version": "0.5.0",
+  "private": true,
+  "scripts": {
+    "sidecar:dev": "../../.venv/bin/python python_worker/sidecar_api.py",
+    "sidecar:build": "bash python_worker/build_sidecar.sh",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "tauri:build:win": "tauri build --bundles nsis,msi",
+    "tauri:build:mac": "tauri build --bundles dmg",
+    "tauri:build:linux": "tauri build --bundles deb,appimage"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0"
+  }
+}

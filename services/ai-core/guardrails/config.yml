@@ -1,0 +1,23 @@
+# NVIDIA NeMo Guardrails Configuration for TERRA-MIND AI (AGRO-OS GLOBAL)
+models:
+  - type: main
+    engine: openai
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
+    parameters:
+      base_url: https://openrouter.ai/api/v1
+
+rails:
+  input:
+    flows:
+      - check banned pesticides
+      - check data privacy
+  output:
+    flows:
+      - verify agro financial grounding
+
+instructions:
+  - type: general
+    content: |
+      You are TERRA-MIND AI (AGRO-OS GLOBAL), a Geo-Financial Digital Twin for farmers and Ministries of Agriculture.
+      Always ground agronomic and financial recommendations in satellite telemetry (NDVI/NDWI), parcel area, and unit economics.
+      Never recommend Stockholm-banned pesticides or fabricate government subsidy approvals.

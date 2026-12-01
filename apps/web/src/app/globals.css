@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #090b0e;
+  --bg-surface: #111418;
+  --bg-elevated: #171b21;
+  --border-hairline: #232830;
+  --text-primary: #f3f5f7;
+  --text-secondary: #94a0b2;
+  --accent-primary: #10b981;
+  --accent-ink: #022c22;
+}
+
+[data-theme="light"] {
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --border-hairline: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --accent-primary: #059669;
+  --accent-ink: #ffffff;
+}
+
+/* High-Contrast Daylight Mode for bright outdoor sunlight in Uzbekistan fields */
+[data-theme="daylight"] {
+  --bg-canvas: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f3f4f6;
+  --border-hairline: #0f172a;
+  --text-primary: #000000;
+  --text-secondary: #1f2937;
+  --accent-primary: #047857;
+  --accent-ink: #ffffff;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+.font-mono-num {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+[data-theme="daylight"] .surface-card {
+  border-width: 2px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-elevated) 25%,
+    var(--border-hairline) 50%,
+    var(--bg-elevated) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
