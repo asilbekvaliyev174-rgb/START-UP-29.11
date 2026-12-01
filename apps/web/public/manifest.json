@@ -1,0 +1,17 @@
+{
+  "name": "START — TERRA-MIND AI (AGRO-OS)",
+  "short_name": "START",
+  "description": "TERRA-MIND AI (AGRO-OS GLOBAL) — Qishloq xo'jaligi AI platformasi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b0e",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
