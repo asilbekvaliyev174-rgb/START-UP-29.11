@@ -9,7 +9,7 @@
  * - 4-year (2023-2026) historical vegetation time-series comparison
  */
 
-export type SpectralIndex = "rgb" | "ndvi" | "ndwi" | "ndre" | "savi" | "evi" | "vra";
+export type SpectralIndex = "rgb" | "ndvi" | "ndwi" | "ndre" | "savi" | "evi" | "vra" | "waterflow";
 
 export type CropId = "cotton" | "wheat" | "orchard" | "greenhouse";
 
