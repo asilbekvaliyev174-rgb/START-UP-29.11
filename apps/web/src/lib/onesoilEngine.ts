@@ -159,7 +159,12 @@ export function computeTurfMetrics(ring: [number, number][]) {
 }
 
 /** Smooth continuous spatial vigor function (0..1) for 2.5m Super-Resolution Heatmap interpolation. */
-function evalSpatialVigor(lng: number, lat: number, soilMoisturePct: number): { ndvi: number; ndre: number; ndwi: number } {
+function evalSpatialVigor(
+  lng: number,
+  lat: number,
+  soilMoisturePct: number,
+  dayOffset = 0
+): { ndvi: number; ndre: number; ndwi: number } {
   const sx = lng * 320;
   const sy = lat * 320;
   const wave =
@@ -168,7 +173,9 @@ function evalSpatialVigor(lng: number, lat: number, soilMoisturePct: number): { 
     0.23 * Math.sin(sx * 5.1 + sy * 4.4);
   const pocket = Math.exp(-((Math.sin(sx * 0.85) - 0.5) ** 2 + (Math.cos(sy * 0.85) + 0.3) ** 2) * 3.6);
   const mFac = Math.min(1.14, Math.max(0.75, soilMoisturePct / 25));
-  const v = Math.min(0.95, Math.max(0.15, (0.63 + 0.22 * wave - 0.34 * pocket) * mFac));
+  // 30-day phenological progression: dayOffset in [-30..0] (0 = today)
+  const timeFactor = 1 + (dayOffset / 30) * 0.16;
+  const v = Math.min(0.95, Math.max(0.14, (0.63 + 0.22 * wave - 0.34 * pocket) * mFac * timeFactor));
   return {
     ndvi: Math.min(0.92, Math.max(0.12, 0.18 + 0.72 * v)),
     ndre: Math.min(0.68, Math.max(0.08, 0.1 + 0.52 * v)),
@@ -206,7 +213,8 @@ function colorRamp(layer: OneSoilLayer, val: number): [number, number, number, n
 export function buildSuperResHeatmap(
   ring: [number, number][],
   layer: OneSoilLayer,
-  soilMoisturePct: number
+  soilMoisturePct: number,
+  dayOffset = 0
 ): { dataUrl: string; coordinates: [[number, number], [number, number], [number, number], [number, number]] } | null {
   if (typeof document === "undefined" || ring.length < 3) return null;
   const closed = closeRing(ring);
@@ -230,7 +238,7 @@ export function buildSuperResHeatmap(
         data[off + 3] = 0;
         continue;
       }
-      const sp = evalSpatialVigor(lng, lat, soilMoisturePct);
+      const sp = evalSpatialVigor(lng, lat, soilMoisturePct, dayOffset);
       const val = layer === "ndwi" ? sp.ndwi : layer === "ndre" ? sp.ndre : sp.ndvi;
       const [r, g, b, a] = colorRamp(layer, val);
       data[off] = r;
