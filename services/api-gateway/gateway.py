@@ -544,6 +544,24 @@ def gw_phytopathology_outbreaks():
     return APIResponse(data=get_outbreak_heatmap_data())
 
 
+@gateway_app.post("/api/v1/hydrology/simulate", response_model=APIResponse[dict[str, Any]])
+def gw_hydrology_simulate(payload: dict[str, Any]):
+    from hydrology_climate_engine import simulate_hydrology_and_climate
+
+    res = simulate_hydrology_and_climate(
+        lat=float(payload.get("lat", 40.391)),
+        lon=float(payload.get("lon", 71.482)),
+        crop_type=str(payload.get("crop_type", "cotton")),
+        stage=str(payload.get("stage", "mid_season")),
+        irrigation_method=str(payload.get("irrigation_method", "drip")),
+        area_ha=float(payload.get("area_ha", 100.0)),
+        ndwi=float(payload.get("ndwi", 0.14)),
+        soil_ec_ds_m=float(payload.get("soil_ec_ds_m", 3.2)),
+        allocated_quota_m3=float(payload.get("allocated_quota_m3", 35000.0)),
+    )
+    return APIResponse(data=res)
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
