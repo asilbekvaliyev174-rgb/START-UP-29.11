@@ -603,6 +603,40 @@ def gw_cuopt_route(payload: dict[str, Any]):
     return APIResponse(data=res)
 
 
+@gateway_app.get("/api/v1/executive/b2g-summary", response_model=APIResponse[dict[str, Any]])
+def gw_executive_b2g():
+    from b2g_b2f_executive_engine import get_b2g_ministry_executive
+
+    return APIResponse(data=get_b2g_ministry_executive())
+
+
+@gateway_app.post("/api/v1/executive/b2f-credit-score", response_model=APIResponse[dict[str, Any]])
+def gw_executive_b2f_credit(payload: dict[str, Any]):
+    from b2g_b2f_executive_engine import compute_b2f_agri_credit_score
+
+    res = compute_b2f_agri_credit_score(
+        ndvi_3yr_stability_pct=float(payload.get("ndvi_3yr_stability_pct", 84.0)),
+        water_security_pct=float(payload.get("water_security_pct", 88.0)),
+        agronomy_discipline_pct=float(payload.get("agronomy_discipline_pct", 82.0)),
+        expected_harvest_usd=float(payload.get("expected_harvest_usd", 420000.0)),
+        requested_loan_usd=float(payload.get("requested_loan_usd", 180000.0)),
+    )
+    return APIResponse(data=res)
+
+
+@gateway_app.post("/api/v1/executive/b2f-parametric-claim", response_model=APIResponse[dict[str, Any]])
+def gw_executive_b2f_insurance(payload: dict[str, Any]):
+    from b2g_b2f_executive_engine import compute_parametric_insurance_payout
+
+    res = compute_parametric_insurance_payout(
+        peril=str(payload.get("peril", "drought")),
+        insured_sum_usd=float(payload.get("insured_sum_usd", 250000.0)),
+        index_drop_pct=float(payload.get("index_drop_pct", 28.0)),
+        deductible_pct=float(payload.get("deductible_pct", 10.0)),
+    )
+    return APIResponse(data=res)
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
