@@ -11,7 +11,7 @@ const PRICING_TIERS = [
     price: "$29 / oy",
     target: "Kichik fermerlar (5–30 ga)",
     features: [
-      "Ovozli O‘zbekcha AI Agronom & 1C Jurnal",
+      "Ovozli O‘zbekcha AI Agronom & Dala Jurnali",
       "Sentinel-2 NDVI/NDWI haftalik monitoring",
       "One-Click Davlat Subsidiya tekshiruvi",
       "Group-Buy ulgurji o‘g‘it xaridi",
@@ -35,9 +35,9 @@ const PRICING_TIERS = [
     price: "$890 / oy",
     target: "Agro-Klasterlar & Eksportyorlar (300–25 000 ga)",
     features: [
-      "Offline Desktop (Tauri + DuckDB + 1C/Didox/Soliq)",
+      "Offline Desktop (Tauri + DuckDB + Drone GeoTIFF)",
       "Farm-to-Fork Blockchain/QR Pasport & EU MRL",
-      "Verra Carbon Credits + Yoqilg‘i anti-theft auditi",
+      "Verra Carbon Credits + NVIDIA cuOpt Texnika Logistikasi",
       "Dedikatsiyalangan NVIDIA NIM / Brev GPU tezlashtirish",
     ],
     highlighted: false,
@@ -113,7 +113,7 @@ export default function GlobalSaaSLandingPage() {
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: Landmark, title: t.roles.govtech, desc: "Respublika/viloyat GIS xaritasi, suv balansi, subsidiya auditi va oziq-ovqat xavfsizligi." },
-            { icon: Sprout, title: t.roles.farm, desc: "Dala konturlari, live Sentinel-2 NDVI/NDWI, texnika GPS va 1C tannarx hisobi." },
+            { icon: Sprout, title: t.roles.farm, desc: "Dala konturlari, live Sentinel-2 NDVI/NDWI/NDRE, texnika GPS va agro-tannarx hisobi." },
             { icon: Beef, title: t.roles.livestock, desc: "Chorva TMR ozuqa kalkulyatori, sut/go‘sht marjasi, issiqxona VPD/CO₂ va sovuq ogohlantirishi." },
             { icon: Banknote, title: t.roles.fintech, desc: "300–950 Bank Agro-Credit Score, parametrik sug‘urta triggeri va B2B eksport birjasi." },
           ].map(({ icon: Icon, title, desc }) => (

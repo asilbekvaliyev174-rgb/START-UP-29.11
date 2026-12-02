@@ -27,7 +27,7 @@ export default function AIChatAndReportsPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      text: "Assalomu alaykum! Men TERRA-MIND AI (NVIDIA Nemotron) Agronom va Moliya tahlilchisiman. Dala holati, 1C tannarx, subsidiya yoki eksport bo‘yicha savolingizni yozing.",
+      text: "Assalomu alaykum! Men TERRA-MIND AI (NVIDIA NIM) Agronom va Moliya tahlilchisiman. Dala holati, agro-tannarx, subsidiya yoki eksport bo‘yicha savolingizni yozing.",
       model: "nvidia/nemotron-3-ultra-550b-a55b:free",
     },
   ]);

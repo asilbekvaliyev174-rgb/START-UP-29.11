@@ -98,7 +98,8 @@ class NemotronModelRouter:
             "ndvi",
             "ndwi",
             "forecast",
-            "1c",
+            "cuopt",
+            "earth2studio",
             "digital twin",
         )
         if len(prompt) > 280 or any(kw in lowered for kw in deep_keywords):

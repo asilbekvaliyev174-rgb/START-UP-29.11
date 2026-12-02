@@ -50,10 +50,10 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       aiChat: "AI Agronom & Moliya",
     },
     hero: {
-      badge: "NVIDIA Nemotron + ESA Sentinel-2 + GovTech",
+      badge: "NVIDIA NIM + ESA Sentinel-2 + GovTech",
       title: "Qishloq xo‘jaligi uchun dunyodagi ilk Geo-Moliyaviy Physical AI Operatsion Tizimi",
       subtitle:
-        "Sun'iy yo‘ldosh (NDVI/NDWI), Zero-Hardware Virtual IoT, Pareto Agentlar Kengashi va 1C/Bank/Subsidiya ekotizimini yagona platformada birlashtiramiz.",
+        "Sun'iy yo‘ldosh (NDVI/NDWI/NDRE/MSAVI), NVIDIA NIM (VLM, Earth2Studio, cuOpt, NeMo Retriever), Bank skoringi va Vazirlik ekotizimini yagona platformada birlashtiramiz.",
       ctaPrimary: "4-Rolli Panelni Ochish",
       ctaSecondary: "Interaktiv GIS Xarita",
     },
@@ -87,10 +87,10 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       aiChat: "AI Agronomist & CFO",
     },
     hero: {
-      badge: "NVIDIA Nemotron + ESA Sentinel-2 + GovTech",
+      badge: "NVIDIA NIM + ESA Sentinel-2 + GovTech",
       title: "The World’s First Geo-Financial Physical AI Operating System for Agriculture",
       subtitle:
-        "Unifying live satellite telemetry (NDVI/NDWI), Zero-Hardware Virtual IoT, Game-Theoretic Pareto Agents, 1C ERP, Bank Scoring & Global Export compliance.",
+        "Unifying live satellite telemetry (NDVI/NDWI/NDRE/MSAVI), NVIDIA NIM (VLM, Earth2Studio, cuOpt, NeMo Retriever), Bank Scoring & Ministry GovTech.",
       ctaPrimary: "Open 4-Role Command Center",
       ctaSecondary: "Interactive GIS Map",
     },
