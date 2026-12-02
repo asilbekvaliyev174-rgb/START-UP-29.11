@@ -507,6 +507,22 @@ def gw_nim_foundation():
     return APIResponse(data=EnterpriseNIMHub().get_foundation_status())
 
 
+@gateway_app.post("/api/v1/geo/parcel-multispectral", response_model=APIResponse[dict[str, Any]])
+def gw_parcel_multispectral(payload: dict[str, Any]):
+    from satellite_connector import analyze_parcel_multispectral
+
+    polygon = payload.get("polygon") or []
+    if len(polygon) < 3:
+        raise HTTPException(status_code=400, detail="polygon must contain at least 3 [lon, lat] points")
+    res = analyze_parcel_multispectral(
+        polygon=polygon,
+        crop_type=str(payload.get("crop_type", "cotton")),
+        base_n_rate_kg_ha=float(payload.get("base_n_rate_kg_ha", 200.0)),
+        zone_count=int(payload.get("zone_count", 5)),
+    )
+    return APIResponse(data=res)
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
