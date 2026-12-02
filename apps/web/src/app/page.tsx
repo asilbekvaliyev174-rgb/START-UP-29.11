@@ -1,181 +1,462 @@
 "use client";
 
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Check, Satellite, ShieldCheck, Landmark, Sprout, Banknote, Beef } from "lucide-react";
-import { useLocale } from "@/components/LocaleProvider";
-import { Badge, Card } from "@/components/ui/primitives";
+import {
+  Download,
+  Droplets,
+  FileText,
+  Landmark,
+  LayoutDashboard,
+  Map as MapIcon,
+  Microscope,
+  PenTool,
+  Plus,
+  Trash2,
+  Truck,
+  Upload,
+} from "lucide-react";
+import {
+  computeOneSoilVraAndRoi,
+  computeTurfMetrics,
+  DEMO_FIELDS,
+  generateOptimalAbLines,
+  ONESOIL_CROPS,
+  openPdfAgronomReport,
+  type DemoFieldItem,
+  type OneSoilCrop,
+  type OneSoilLayer,
+} from "@/lib/onesoilEngine";
+import { analyzeRealWaterFlowDem, type WaterFlowAnalysis } from "@/lib/waterFlowDem";
+import { fetchLiveAgroClimate } from "@/lib/geoAnalytics";
 
-const PRICING_TIERS = [
-  {
-    name: "Starter",
-    price: "$29 / oy",
-    target: "Kichik fermerlar (5–30 ga)",
-    features: [
-      "Ovozli O‘zbekcha AI Agronom & Dala Jurnali",
-      "Sentinel-2 NDVI/NDWI haftalik monitoring",
-      "One-Click Davlat Subsidiya tekshiruvi",
-      "Group-Buy ulgurji o‘g‘it xaridi",
-    ],
-    highlighted: false,
-  },
-  {
-    name: "Pro Farm",
-    price: "$149 / oy",
-    target: "O‘rta fermer & Bog‘/Issiqxona (30–300 ga)",
-    features: [
-      "Zero-Hardware 10×10m Virtual IoT (Namlik & Sho‘rlanish)",
-      "45 kunlik FAO-56 Causal What-If simulyator",
-      "Pareto 5-Agent Kengashi + Symbolic Safety Gate",
-      "Chorva TMR & Issiqxona VPD/CO₂ moduli",
-    ],
-    highlighted: true,
-  },
-  {
-    name: "Enterprise Cluster",
-    price: "$890 / oy",
-    target: "Agro-Klasterlar & Eksportyorlar (300–25 000 ga)",
-    features: [
-      "Offline Desktop (Tauri + DuckDB + Drone GeoTIFF)",
-      "Farm-to-Fork Blockchain/QR Pasport & EU MRL",
-      "Verra Carbon Credits + NVIDIA cuOpt Texnika Logistikasi",
-      "Dedikatsiyalangan NVIDIA NIM / Brev GPU tezlashtirish",
-    ],
-    highlighted: false,
-  },
-  {
-    name: "Government",
-    price: "Custom SLA",
-    target: "Vazirliklar, Hokimiyatlar & Banklar",
-    features: [
-      "Respublika / Viloyat 3D GIS Oziq-ovqat Xavfsizligi",
-      "SIU Suv Limiti & Navbat Adolati + SMS/Telegram",
-      "Satellite Proof-of-Work Subsidiya Anti-Fraud Auditi",
-      "Bank Agro-Credit Score API & Parametrik Sug‘urta",
-    ],
-    highlighted: false,
-  },
-];
+const OneSoilWorkspaceMap = dynamic(() => import("@/components/OneSoilWorkspaceMap"), {
+  ssr: false,
+  loading: () => <div className="skeleton-shimmer h-full w-full" />,
+});
 
-export default function GlobalSaaSLandingPage() {
-  const { t } = useLocale();
+function extractPolygonRing(geojson: unknown): [number, number][] | null {
+  const g = geojson as Record<string, unknown>;
+  if (!g) return null;
+  if (g.type === "FeatureCollection" && Array.isArray(g.features) && g.features.length > 0) {
+    return extractPolygonRing(g.features[0]);
+  }
+  if (g.type === "Feature" && g.geometry) return extractPolygonRing(g.geometry);
+  if (g.type === "Polygon" && Array.isArray(g.coordinates) && Array.isArray(g.coordinates[0])) {
+    return (g.coordinates[0] as number[][]).map((c) => [Number(c[0]), Number(c[1])]);
+  }
+  return null;
+}
+
+export default function OneSoilInteractiveAgroWorkspace() {
+  const [fields, setFields] = useState<DemoFieldItem[]>(DEMO_FIELDS);
+  const [activeFieldId, setActiveFieldId] = useState<string>(DEMO_FIELDS[0].id);
+  const [polygon, setPolygon] = useState<[number, number][]>(DEMO_FIELDS[0].polygon);
+  const [crop, setCrop] = useState<OneSoilCrop>(DEMO_FIELDS[0].crop);
+  const [activeLayer, setActiveLayer] = useState<OneSoilLayer>("ndvi");
+  const [drawMode, setDrawMode] = useState<boolean>(false);
+  const [fitNonce, setFitNonce] = useState<number>(1);
+  const [soilMoisturePct, setSoilMoisturePct] = useState<number>(24.4);
+  const [et0_7d_mm, setEt0_7d_mm] = useState<number>(30.2);
+  const [waterFlow, setWaterFlow] = useState<WaterFlowAnalysis | null>(null);
+  const [analyzing, setAnalyzing] = useState<boolean>(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const activeField = fields.find((f) => f.id === activeFieldId) || fields[0];
+  const turfMetrics = computeTurfMetrics(polygon);
+  const abInfo = generateOptimalAbLines(polygon);
+  const { zones, roi } = computeOneSoilVraAndRoi(turfMetrics.areaHa, crop, abInfo.linesCount);
+
+  const runLivePhysics = useCallback(async (poly: [number, number][]) => {
+    if (poly.length < 3) return;
+    setAnalyzing(true);
+    try {
+      const m = computeTurfMetrics(poly);
+      const [climate, wf] = await Promise.all([
+        fetchLiveAgroClimate(m.centroid[1], m.centroid[0]),
+        analyzeRealWaterFlowDem(poly, m.areaHa),
+      ]);
+      setSoilMoisturePct(climate.soilMoisturePct);
+      setEt0_7d_mm(climate.et0_7d_mm);
+      setWaterFlow(wf);
+    } finally {
+      setAnalyzing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!drawMode && polygon.length >= 3) {
+      runLivePhysics(polygon);
+    }
+  }, [polygon, drawMode, runLivePhysics]);
+
+  function selectField(id: string) {
+    const f = fields.find((x) => x.id === id);
+    if (!f) return;
+    setActiveFieldId(f.id);
+    setPolygon(f.polygon);
+    setCrop(f.crop);
+    setDrawMode(false);
+    setFitNonce((n) => n + 1);
+  }
+
+  function toggleDraw() {
+    if (!drawMode) {
+      setPolygon([]);
+      setDrawMode(true);
+    } else {
+      setDrawMode(false);
+      if (polygon.length >= 3) {
+        const newId = `custom-${Date.now().toString().slice(-4)}`;
+        const newField: DemoFieldItem = {
+          id: newId,
+          name: `Mening dalam #${fields.length + 1}`,
+          region: "Foydalanuvchi konturi",
+          crop,
+          polygon,
+        };
+        setFields((prev) => [newField, ...prev]);
+        setActiveFieldId(newId);
+        setFitNonce((n) => n + 1);
+      }
+    }
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      let ring: [number, number][] | null = null;
+      if (file.name.toLowerCase().endsWith(".zip")) {
+        const shpMod = await import("shpjs");
+        const shp = shpMod.default || shpMod;
+        const parsed = await shp(await file.arrayBuffer());
+        ring = extractPolygonRing(Array.isArray(parsed) ? parsed[0] : parsed);
+      } else {
+        ring = extractPolygonRing(JSON.parse(await file.text()));
+      }
+      if (ring && ring.length >= 3) {
+        const id = `upload-${Date.now().toString().slice(-4)}`;
+        const uploaded: DemoFieldItem = {
+          id,
+          name: file.name.replace(/\.[^.]+$/, ""),
+          region: "Yuklangan kontur",
+          crop,
+          polygon: ring,
+        };
+        setFields((prev) => [uploaded, ...prev]);
+        setActiveFieldId(id);
+        setPolygon(ring);
+        setDrawMode(false);
+        setFitNonce((n) => n + 1);
+      }
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  function exportGeoJson() {
+    const fc = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: { type: "Polygon", coordinates: [polygon] },
+          properties: {
+            fieldName: activeField.name,
+            areaHa: turfMetrics.areaHa,
+            crop: ONESOIL_CROPS[crop].label,
+            roiSavedUzs: roi.totalSavedUzs,
+            roiSavedUsd: roi.totalSavedUsd,
+            vraZones: zones,
+          },
+        },
+        ...abInfo.fc.features,
+      ],
+    };
+    const blob = new Blob([JSON.stringify(fc, null, 2)], { type: "application/geo+json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `TERRA_MIND_${activeField.id}.geojson`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleExportPdf() {
+    openPdfAgronomReport({
+      fieldName: activeField.name,
+      areaHa: turfMetrics.areaHa,
+      perimeterM: turfMetrics.perimeterM,
+      cropLabel: ONESOIL_CROPS[crop].label,
+      fertName: ONESOIL_CROPS[crop].fertName,
+      zones,
+      roi,
+      elevationText: waterFlow
+        ? `${waterFlow.maxElevationM} m → ${waterFlow.minElevationM} m (${waterFlow.avgSlopePct}% qiyalik, ${waterFlow.dominantDirectionUz})`
+        : "Copernicus 30m DEM",
+    });
+  }
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-12">
-      {/* Hero */}
-      <section className="rounded-3xl border border-emerald-800/60 bg-gradient-to-br from-emerald-950/90 via-[#071913] to-[#06110d] p-8 md:p-14">
-        <Badge>{t.hero.badge}</Badge>
-        <h1 className="mt-5 max-w-4xl text-3xl font-extrabold leading-tight tracking-tight text-white md:text-5xl">
-          {t.hero.title}
-        </h1>
-        <p className="mt-4 max-w-2xl text-base text-emerald-100/80 md:text-lg">
-          {t.hero.subtitle}
-        </p>
-
-        <div className="mt-8 flex flex-wrap gap-3">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#0b1210] text-slate-100">
+      {/* 1. Far-Left 54px OneSoil Icon Rail */}
+      <aside className="flex w-[54px] shrink-0 flex-col items-center justify-between border-r border-white/10 bg-[#0d1714] py-3">
+        <div className="flex flex-col items-center gap-2.5">
           <Link
-            href="/dashboard"
-            className="rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-emerald-950 transition hover:bg-emerald-400"
+            href="/"
+            title="TERRA-MIND AI — Dalalarim"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-xs font-black text-slate-950 shadow-md"
           >
-            {t.hero.ctaPrimary}
+            TM
           </Link>
-          <Link
-            href="/map"
-            className="rounded-xl border border-emerald-700 bg-emerald-950/60 px-6 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-900/70"
-          >
-            {t.hero.ctaSecondary}
-          </Link>
-          <Link
-            href="/ai-chat"
-            className="rounded-xl border border-emerald-800/80 px-6 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-950"
-          >
-            {t.nav.aiChat}
-          </Link>
-        </div>
-
-        {/* Impact Strip */}
-        <div className="mt-10 grid gap-4 border-t border-emerald-800/50 pt-8 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="my-1 h-px w-6 bg-white/10" />
           {[
-            ["18.5% – 22%", "Suv resurslari tejalishi (SIU + FAO-56)"],
-            ["$750 / ga", "Zero-Hardware Virtual IoT CapEx tejalishi"],
-            ["462% ROI", "Pareto 5-Agent Kengashi sof foydasi"],
-            ["100% EU MRL", "Symbolic Agro-Safety Guardrail kafolati"],
-          ].map(([val, desc]) => (
-            <div key={val}>
-              <p className="text-2xl font-extrabold text-emerald-400">{val}</p>
-              <p className="mt-1 text-xs text-emerald-200/75">{desc}</p>
-            </div>
+            { href: "/", label: "Dalalar (80/20 GIS)", icon: MapIcon, active: true },
+            { href: "/phytopathology", label: "AI Fitopatologiya (Taranis)", icon: Microscope },
+            { href: "/hydrology", label: "Aqlli Sug‘orish & Iqlim", icon: Droplets },
+            { href: "/yield-logistics", label: "Hosil & cuOpt Logistika", icon: Truck },
+            { href: "/ministry-demo", label: "Vazirlik & Bank (B2G/B2F)", icon: Landmark },
+            { href: "/dashboard", label: "Boshqaruv Markazi", icon: LayoutDashboard },
+          ].map(({ href, label, icon: Icon, active }) => (
+            <Link
+              key={href}
+              href={href}
+              title={label}
+              className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                active
+                  ? "bg-emerald-500/20 text-emerald-400"
+                  : "text-slate-400 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+            </Link>
           ))}
         </div>
-      </section>
+        <span className="font-mono-num text-[9px] font-bold text-emerald-500">2026</span>
+      </aside>
 
-      {/* 4 Multi-Tenant Roles Overview */}
-      <section className="mt-14">
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-          {[
-            { icon: Landmark, title: t.roles.govtech, desc: "Respublika/viloyat GIS xaritasi, suv balansi, subsidiya auditi va oziq-ovqat xavfsizligi." },
-            { icon: Sprout, title: t.roles.farm, desc: "Dala konturlari, live Sentinel-2 NDVI/NDWI/NDRE, texnika GPS va agro-tannarx hisobi." },
-            { icon: Beef, title: t.roles.livestock, desc: "Chorva TMR ozuqa kalkulyatori, sut/go‘sht marjasi, issiqxona VPD/CO₂ va sovuq ogohlantirishi." },
-            { icon: Banknote, title: t.roles.fintech, desc: "300–950 Bank Agro-Credit Score, parametrik sug‘urta triggeri va B2B eksport birjasi." },
-          ].map(({ icon: Icon, title, desc }) => (
-            <Card key={title}>
-              <Icon className="h-6 w-6 text-emerald-400" />
-              <h3 className="mt-3 text-base font-bold text-white">{title}</h3>
-              <p className="mt-2 text-xs leading-relaxed text-emerald-100/75">{desc}</p>
-            </Card>
-          ))}
+      {/* 2. Left 330px OneSoil Analytics & Live ROI Side Panel (~20% width) */}
+      <section className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-[#0f1916] p-4">
+        {/* Panel Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-base font-extrabold tracking-tight text-white">Mening dalalarim</h1>
+            <p className="font-mono-num text-[11px] text-emerald-400">
+              Mavsum 2026 • {turfMetrics.areaHa} ga • {turfMetrics.perimeterM.toLocaleString()} m
+            </p>
+          </div>
+          {analyzing && (
+            <span className="h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400" />
+          )}
         </div>
-      </section>
 
-      {/* Pricing Tiers */}
-      <section className="mt-16">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl font-bold text-white md:text-3xl">{t.pricingTitle}</h2>
-          <div className="flex items-center gap-2 text-xs text-emerald-300">
-            <Satellite className="h-4 w-4" />
-            <span>UZ • MENA • EU • USA SaaS Ready</span>
-            <ShieldCheck className="ml-2 h-4 w-4" />
-            <span>NVIDIA Inception Architecture</span>
+        {/* Draw & Upload Actions (OneSoil Green Pill CTA) */}
+        <div className="mt-3 flex gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".geojson,.json,.zip"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+          <button
+            onClick={toggleDraw}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition ${
+              drawMode
+                ? "bg-amber-500 text-slate-950"
+                : "bg-emerald-500 text-slate-950 hover:bg-emerald-400"
+            }`}
+          >
+            {drawMode ? <PenTool className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+            <span>{drawMode ? `Yakunlash (${polygon.length})` : "+ Dala chizish"}</span>
+          </button>
+          <button
+            onClick={() => fileRef.current?.click()}
+            title="GeoJSON / Shapefile (.zip) yuklash"
+            className="flex items-center justify-center rounded-full border border-white/15 px-3 py-2 text-xs text-slate-200 hover:border-emerald-500"
+          >
+            <Upload className="h-3.5 w-3.5" />
+          </button>
+          {drawMode && polygon.length > 0 && (
+            <button
+              onClick={() => setPolygon([])}
+              className="flex items-center justify-center rounded-full border border-rose-500/40 px-2.5 text-rose-400"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Field List */}
+        <div className="mt-3 space-y-1.5">
+          {fields.map((f) => {
+            const active = f.id === activeFieldId;
+            return (
+              <button
+                key={f.id}
+                onClick={() => selectField(f.id)}
+                className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                  active
+                    ? "border-emerald-500 bg-emerald-500/15 text-white"
+                    : "border-white/10 bg-white/[0.02] text-slate-300 hover:border-white/25"
+                }`}
+              >
+                <div className="truncate pr-2">
+                  <p className="truncate font-bold">{f.name}</p>
+                  <p className="text-[10px] text-slate-400">{f.region}</p>
+                </div>
+                <span className="font-mono-num shrink-0 text-[11px] font-bold text-emerald-400">
+                  {computeTurfMetrics(f.polygon).areaHa} ga
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Crop Selector */}
+        <div className="mt-3">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Ekin turi (ROI avtomatik yangilanadi)
+          </label>
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+            {(Object.keys(ONESOIL_CROPS) as OneSoilCrop[]).map((c) => (
+              <button
+                key={c}
+                onClick={() => setCrop(c)}
+                className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                  crop === c
+                    ? "border-emerald-500 bg-emerald-500/20 text-emerald-300"
+                    : "border-white/10 text-slate-400 hover:text-white"
+                }`}
+              >
+                {ONESOIL_CROPS[c].label}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {PRICING_TIERS.map((tier) => (
-            <Card
-              key={tier.name}
-              className={
-                tier.highlighted
-                  ? "border-emerald-400 bg-emerald-950/70 ring-1 ring-emerald-400/50"
-                  : ""
-              }
+        {/* Live Economic ROI Engine (UZS + USD) */}
+        <div className="mt-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+              Jonli Iqtisodiy Tejam (ROI)
+            </span>
+            <span className="font-mono-num text-[10px] text-slate-300">
+              Namlik: {soilMoisturePct}% • ET₀: {et0_7d_mm}mm
+            </span>
+          </div>
+
+          <p className="font-mono-num mt-1.5 text-xl font-black text-emerald-400">
+            {(roi.totalSavedUzs / 1_000_000).toFixed(1)} mln so‘m
+          </p>
+          <p className="font-mono-num text-[11px] text-emerald-200/80">
+            Umumiy sof samara: <b>${roi.totalSavedUsd.toLocaleString()}</b> ({turfMetrics.areaHa} ga)
+          </p>
+
+          <div className="mt-3 space-y-2 border-t border-emerald-500/20 pt-2.5 text-xs">
+            <div className="flex justify-between">
+              <span className="text-slate-300">Tejalgan suv:</span>
+              <span className="font-mono-num font-bold text-sky-400">
+                {roi.savedWaterM3.toLocaleString()} m³ ({(roi.savedWaterUzs / 1_000_000).toFixed(1)} mln)
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-300">Tejalgan o‘g‘it:</span>
+              <span className="font-mono-num font-bold text-emerald-400">
+                {roi.savedFertKg.toLocaleString()} kg ({(roi.savedFertUzs / 1_000_000).toFixed(1)} mln)
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-300">Tejalgan dizel:</span>
+              <span className="font-mono-num font-bold text-amber-400">
+                {roi.savedDieselL.toLocaleString()} L ({(roi.savedDieselUzs / 1_000_000).toFixed(1)} mln)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* 3-Zone OneSoil VRA Summary (Zona A / B / C) */}
+        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-bold text-white">VRA Zonalar (A / B / C)</span>
+            <button
+              onClick={() => setActiveLayer("vra")}
+              className="font-semibold text-emerald-400 hover:underline"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-white">{tier.name}</h3>
-                {tier.highlighted && <Badge>Eng mashhur</Badge>}
+              Xaritada ko‘rish
+            </button>
+          </div>
+          <div className="mt-2 space-y-1.5 text-[11px]">
+            {zones.map((z) => (
+              <div key={z.code} className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-slate-300">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: z.color }} />
+                  <b>{z.code}</b> ({z.deltaLabel})
+                </span>
+                <span className="font-mono-num font-bold text-white">
+                  {z.rateKgHa} kg/ga • {z.areaHa} ga
+                </span>
               </div>
-              <p className="mt-3 text-3xl font-extrabold text-emerald-400">{tier.price}</p>
-              <p className="mt-1 text-xs text-emerald-200/70">{tier.target}</p>
-              <ul className="mt-5 space-y-2.5 text-xs text-emerald-100/90">
-                {tier.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href="/dashboard"
-                className={`mt-6 block w-full rounded-xl py-2.5 text-center text-xs font-bold transition ${
-                  tier.highlighted
-                    ? "bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
-                    : "border border-emerald-700 text-emerald-100 hover:bg-emerald-900/60"
-                }`}
+            ))}
+          </div>
+        </div>
+
+        {/* DEM Water Flow Quick Info */}
+        {waterFlow && (
+          <div className="mt-3 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3 text-[11px]">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-sky-400">Suv Oqimi (Copernicus DEM)</span>
+              <button
+                onClick={() => setActiveLayer("waterflow")}
+                className="font-semibold text-sky-300 hover:underline"
               >
-                Boshlash →
-              </Link>
-            </Card>
-          ))}
+                Oqimni yoqish
+              </button>
+            </div>
+            <p className="mt-1 text-slate-200">
+              {waterFlow.maxElevationM} m → {waterFlow.minElevationM} m • <b>{waterFlow.dominantDirectionUz}</b>
+            </p>
+            <p className="mt-0.5 text-[10px] text-rose-300">
+              Qizil pin: Suv to‘planish xavfi / Ariqni to‘sish tavsiya etiladi
+            </p>
+          </div>
+        )}
+
+        {/* 1-Click PDF & GeoJSON Exports */}
+        <div className="mt-3 grid grid-cols-2 gap-2 pt-1">
+          <button
+            onClick={handleExportPdf}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 text-[11px] font-bold text-white hover:bg-emerald-500 hover:text-slate-950"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>PDF Xulosa</span>
+          </button>
+          <button
+            onClick={exportGeoJson}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 text-[11px] font-bold text-white hover:bg-emerald-500 hover:text-slate-950"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>GeoJSON</span>
+          </button>
         </div>
       </section>
-    </main>
+
+      {/* 3. Right 80% Full-Bleed Interactive Satellite Map Canvas */}
+      <main className="relative flex-1">
+        <OneSoilWorkspaceMap
+          polygon={polygon}
+          activeLayer={activeLayer}
+          onChangeLayer={setActiveLayer}
+          drawMode={drawMode}
+          onAddVertex={(pt) => setPolygon((prev) => [...prev, pt])}
+          soilMoisturePct={soilMoisturePct}
+          waterFlow={waterFlow}
+          fitNonce={fitNonce}
+          onSelectDemoField={selectField}
+        />
+      </main>
+    </div>
   );
 }
