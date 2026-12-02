@@ -7,7 +7,8 @@ import { Search } from "lucide-react";
 const COMMANDS = [
   { label: "Bosh sahifa (Global SaaS & Tariflar)", href: "/", tag: "Sahifa" },
   { label: "4-Rolli Enterprise & GovTech Dashboard", href: "/dashboard", tag: "Panel" },
-  { label: "Interaktiv GIS Xarita (Sentinel-2 & Kontur)", href: "/map", tag: "GIS" },
+  { label: "Interaktiv GIS Xarita (Sentinel-2 & VRA)", href: "/map", tag: "GIS" },
+  { label: "AI Fitopatologiya & Outbreak Radar (Taranis VLM)", href: "/phytopathology", tag: "VLM" },
   { label: "AI Agronom & Moliya Chat (NVIDIA Nemotron)", href: "/ai-chat", tag: "AI" },
   { label: "Agent_Satellite_Geo — Suv & O‘g‘it me'yori", href: "/ai-chat", tag: "Agent" },
   { label: "Agent_Agro_Financier — Agro-Moliya & Subsidiya Avtopiloti", href: "/dashboard", tag: "Moliya" },

@@ -523,6 +523,27 @@ def gw_parcel_multispectral(payload: dict[str, Any]):
     return APIResponse(data=res)
 
 
+@gateway_app.post("/api/v1/phytopathology/diagnose", response_model=APIResponse[dict[str, Any]])
+def gw_phytopathology_diagnose(payload: dict[str, Any]):
+    from phytopathology_engine import diagnose_plant_image
+
+    res = diagnose_plant_image(
+        pathogen_hint=str(payload.get("pathogen_id", "cotton_bollworm")),
+        severity_pct=float(payload.get("severity_pct", 22.0)),
+        area_ha=float(payload.get("area_ha", 50.0)),
+        image_url=payload.get("image_url"),
+        use_vlm=bool(payload.get("use_vlm", False)),
+    )
+    return APIResponse(data=res)
+
+
+@gateway_app.get("/api/v1/phytopathology/outbreaks", response_model=APIResponse[list[dict[str, Any]]])
+def gw_phytopathology_outbreaks():
+    from phytopathology_engine import get_outbreak_heatmap_data
+
+    return APIResponse(data=get_outbreak_heatmap_data())
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
