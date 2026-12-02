@@ -56,7 +56,7 @@ export default function MinistryGovTechDemoPage() {
           ["Agroportal (QXV)", "GeoJSON Kontur Sync", "READY • 18ms"],
           ["E-IJARA", "Yer ijarasi & Kadastr", "READY • 22ms"],
           ["Soliq (STIR/JSHSHIR)", "Qarzsizlik & Ishchilar", "READY • 15ms"],
-          ["Didox & 1C Bridge", "XML E-Faktura & QQS 12%", "ACTIVE • 6ms"],
+          ["NVIDIA NIM & Sentinel-2", "STAC + VLM + Earth2Studio", "ACTIVE • 12ms"],
         ].map(([name, desc, stat]) => (
           <div key={name} className="surface-card rounded-xl p-4">
             <div className="flex items-center justify-between">

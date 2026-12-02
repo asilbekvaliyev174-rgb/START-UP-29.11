@@ -10,7 +10,7 @@ const COMMANDS = [
   { label: "Interaktiv GIS Xarita (Sentinel-2 & Kontur)", href: "/map", tag: "GIS" },
   { label: "AI Agronom & Moliya Chat (NVIDIA Nemotron)", href: "/ai-chat", tag: "AI" },
   { label: "Agent_Satellite_Geo — Suv & O‘g‘it me'yori", href: "/ai-chat", tag: "Agent" },
-  { label: "Agent_Agro_Financier — 1C & Subsidiya Avtopiloti", href: "/dashboard", tag: "Moliya" },
+  { label: "Agent_Agro_Financier — Agro-Moliya & Subsidiya Avtopiloti", href: "/dashboard", tag: "Moliya" },
   { label: "Palantir Anomaly Radar & Executive Briefing", href: "/dashboard", tag: "GovTech" },
   { label: "John Deere / ISOXML VRA Retsept Xaritasi", href: "/map", tag: "VRA" },
 ];

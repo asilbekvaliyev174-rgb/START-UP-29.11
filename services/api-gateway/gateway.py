@@ -500,6 +500,13 @@ def gw_units_currency(payload: dict[str, Any]):
     return APIResponse(data={"currency": fx, "units": units, "ogc": ogc, "gdpr_sample": gdpr})
 
 
+@gateway_app.get("/api/v1/platform/nim-foundation", response_model=APIResponse[dict[str, Any]])
+def gw_nim_foundation():
+    from nvidia_nim_hub import EnterpriseNIMHub
+
+    return APIResponse(data=EnterpriseNIMHub().get_foundation_status())
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""
