@@ -562,6 +562,47 @@ def gw_hydrology_simulate(payload: dict[str, Any]):
     return APIResponse(data=res)
 
 
+@gateway_app.post("/api/v1/yield/predict", response_model=APIResponse[dict[str, Any]])
+def gw_yield_predict(payload: dict[str, Any]):
+    from yield_rag_cuopt_engine import predict_crop_yield
+
+    res = predict_crop_yield(
+        crop_type=str(payload.get("crop_type", "cotton")),
+        area_ha=float(payload.get("area_ha", 120.0)),
+        peak_ndvi=float(payload.get("peak_ndvi", 0.74)),
+        peak_evi=float(payload.get("peak_evi", 0.58)),
+        accumulated_gdd=float(payload.get("accumulated_gdd", 1780.0)),
+        water_ratio_eta_etc=float(payload.get("water_ratio_eta_etc", 0.91)),
+        soil_bonitet=float(payload.get("soil_bonitet", 68.0)),
+        soil_ec_ds_m=float(payload.get("soil_ec_ds_m", 2.8)),
+    )
+    return APIResponse(data=res)
+
+
+@gateway_app.post("/api/v1/rag/agronomist", response_model=APIResponse[dict[str, Any]])
+def gw_rag_agronomist(payload: dict[str, Any]):
+    from yield_rag_cuopt_engine import query_agronomy_rag
+
+    res = query_agronomy_rag(
+        question=str(payload.get("question", "Paxtada hosilni qanday oshirish mumkin?")),
+        parcel_context=dict(payload.get("parcel_context", {})),
+        use_llm=bool(payload.get("use_llm", False)),
+    )
+    return APIResponse(data=res)
+
+
+@gateway_app.post("/api/v1/logistics/cuopt-route", response_model=APIResponse[dict[str, Any]])
+def gw_cuopt_route(payload: dict[str, Any]):
+    from yield_rag_cuopt_engine import optimize_cluster_fleet
+
+    res = optimize_cluster_fleet(
+        vehicle_count=int(payload.get("vehicle_count", 2)),
+        fuel_l_per_km=float(payload.get("fuel_l_per_km", 0.42)),
+        diesel_price_usd=float(payload.get("diesel_price_usd", 1.18)),
+    )
+    return APIResponse(data=res)
+
+
 @gateway_app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket):
     """Real-time WebSocket stream pushing GovTech & Cache telemetry to Web/Desktop/Mobile."""

@@ -18,6 +18,7 @@ import {
   Store,
   Sun,
   SunMedium,
+  Truck,
   Wallet,
 } from "lucide-react";
 import { LOCALE_LABELS, Locale } from "@/lib/i18n";
@@ -30,6 +31,7 @@ const SIDEBAR_ITEMS = [
   { href: "/map", label: "Raqamli Dala (GIS)", icon: Map },
   { href: "/phytopathology", label: "AI Fitopatologiya", icon: Microscope },
   { href: "/hydrology", label: "Aqlli Sug‘orish & Iqlim", icon: Droplets },
+  { href: "/yield-logistics", label: "Hosil & Logistika", icon: Truck },
   { href: "/ai-chat", label: "AI Agronom & Kengash", icon: Bot },
   { href: "/finance", label: "Agro-Moliya & Subsidiya", icon: Wallet },
   { href: "/market", label: "Agro-Birja & Eksport", icon: Store },
