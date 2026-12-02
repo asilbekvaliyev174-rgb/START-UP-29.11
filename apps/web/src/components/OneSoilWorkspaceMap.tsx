@@ -260,7 +260,7 @@ export default function OneSoilWorkspaceMap({
         });
       }
 
-      const needsSr = ["ndvi", "ndre", "ndwi", "vra"].includes(activeLayer) && polygon.length >= 3;
+      const needsSr = ["ndvi", "ndre", "ndwi", "lst", "vra"].includes(activeLayer) && polygon.length >= 3;
       if (map.getLayer("os-sr-heatmap-layer")) map.removeLayer("os-sr-heatmap-layer");
       if (map.getSource("os-sr-heatmap")) map.removeSource("os-sr-heatmap");
 

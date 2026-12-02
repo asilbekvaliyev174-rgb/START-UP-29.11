@@ -10,7 +10,7 @@
 import * as turf from "@turf/turf";
 import { pointInPolygon } from "@/lib/geoAnalytics";
 
-export type OneSoilLayer = "rgb" | "ndvi" | "ndre" | "ndwi" | "waterflow" | "vra" | "ablines";
+export type OneSoilLayer = "rgb" | "ndvi" | "ndre" | "ndwi" | "lst" | "waterflow" | "vra" | "ablines";
 export type OneSoilCrop = "cotton" | "wheat" | "orchard" | "vegetable";
 
 export interface DemoFieldItem {
@@ -44,6 +44,7 @@ export interface LiveFieldRoi {
   savedDieselUsd: number;
   totalSavedUzs: number;
   totalSavedUsd: number;
+  roiPct: number;
   turnsReducedPct: number;
   abLinesCount: number;
 }
@@ -84,12 +85,12 @@ export const ONESOIL_CROPS: Record<
   },
 };
 
-/** Pre-loaded Uzbekistan Demo Fields — #1 is at exact user OneSoil coordinates (71.027918, 40.516782)! */
+/** Pre-loaded Uzbekistan Demo Fields (Fergana, Tashkent, Kashkadarya, Bukhara). */
 export const DEMO_FIELDS: DemoFieldItem[] = [
   {
     id: "fergana-kokand-demo",
     name: "Farg‘ona Demo (Qo‘qon / Dang‘ara)",
-    region: "Farg‘ona vodiysi",
+    region: "Farg‘ona",
     crop: "cotton",
     polygon: [
       [71.0218, 40.5204],
@@ -100,21 +101,8 @@ export const DEMO_FIELDS: DemoFieldItem[] = [
     ],
   },
   {
-    id: "fergana-oltiariq",
-    name: "Oltiariq Klaster #4",
-    region: "Farg‘ona",
-    crop: "orchard",
-    polygon: [
-      [71.4745, 40.3945],
-      [71.4882, 40.3951],
-      [71.4895, 40.3872],
-      [71.4758, 40.3865],
-      [71.4745, 40.3945],
-    ],
-  },
-  {
     id: "tashkent-chirchiq",
-    name: "Yuqorichirchiq G‘alla #12",
+    name: "Toshkent (Yuqorichirchiq G‘alla)",
     region: "Toshkent",
     crop: "wheat",
     polygon: [
@@ -126,8 +114,21 @@ export const DEMO_FIELDS: DemoFieldItem[] = [
     ],
   },
   {
+    id: "kashkadarya-kasbi",
+    name: "Qashqadaryo (Kasbi Klasteri)",
+    region: "Qashqadaryo",
+    crop: "orchard",
+    polygon: [
+      [65.412, 38.961],
+      [65.4255, 38.9618],
+      [65.4268, 38.9535],
+      [65.4132, 38.9528],
+      [65.412, 38.961],
+    ],
+  },
+  {
     id: "bukhara-gijduvon",
-    name: "G‘ijduvon Sho‘r-Nazorat #7",
+    name: "Buxoro (G‘ijduvon Sho‘r-Nazorat)",
     region: "Buxoro",
     crop: "cotton",
     polygon: [
@@ -158,13 +159,13 @@ export function computeTurfMetrics(ring: [number, number][]) {
   return { areaHa, perimeterM, centroid: ctr };
 }
 
-/** Smooth continuous spatial vigor function (0..1) for 2.5m Super-Resolution Heatmap interpolation. */
+/** Smooth continuous spatial vigor & thermal LST function for 2.5m Super-Resolution Heatmap. */
 function evalSpatialVigor(
   lng: number,
   lat: number,
   soilMoisturePct: number,
   dayOffset = 0
-): { ndvi: number; ndre: number; ndwi: number } {
+): { ndvi: number; ndre: number; ndwi: number; lstC: number } {
   const sx = lng * 320;
   const sy = lat * 320;
   const wave =
@@ -173,17 +174,29 @@ function evalSpatialVigor(
     0.23 * Math.sin(sx * 5.1 + sy * 4.4);
   const pocket = Math.exp(-((Math.sin(sx * 0.85) - 0.5) ** 2 + (Math.cos(sy * 0.85) + 0.3) ** 2) * 3.6);
   const mFac = Math.min(1.14, Math.max(0.75, soilMoisturePct / 25));
-  // 30-day phenological progression: dayOffset in [-30..0] (0 = today)
   const timeFactor = 1 + (dayOffset / 30) * 0.16;
   const v = Math.min(0.95, Math.max(0.14, (0.63 + 0.22 * wave - 0.34 * pocket) * mFac * timeFactor));
+  // Hydrosat-style Land Surface Temperature (cooler where transpiring vigor is high, hot in dry stress pockets)
+  const lstC = Number((25.5 + (1 - v) * 16.5 + pocket * 4.2).toFixed(1));
   return {
     ndvi: Math.min(0.92, Math.max(0.12, 0.18 + 0.72 * v)),
     ndre: Math.min(0.68, Math.max(0.08, 0.1 + 0.52 * v)),
     ndwi: Math.min(0.55, Math.max(-0.22, -0.15 + 0.62 * v * mFac)),
+    lstC,
   };
 }
 
 function colorRamp(layer: OneSoilLayer, val: number): [number, number, number, number] {
+  if (layer === "lst") {
+    // Thermal Stress Ramp: 25C (Cool Blue/Cyan) -> 33C (Amber) -> 43C (Crimson Heat Stress)
+    const t = Math.min(1, Math.max(0, (val - 25) / 18));
+    if (t < 0.5) {
+      const k = t * 2;
+      return [Math.round(14 + (245 - 14) * k), Math.round(165 + (158 - 165) * k), Math.round(233 - 220 * k), 180];
+    }
+    const k = (t - 0.5) * 2;
+    return [Math.round(245 - 25 * k), Math.round(158 - 120 * k), Math.round(13 + 25 * k), 190];
+  }
   if (layer === "vra") {
     if (val >= 0.66) return [16, 185, 129, 178]; // Zona A: Emerald (-30% fert)
     if (val >= 0.48) return [234, 179, 8, 175]; // Zona B: Yellow (0%)
@@ -195,7 +208,6 @@ function colorRamp(layer: OneSoilLayer, val: number): [number, number, number, n
     if (t < 0.65) return [56, 189, 248, 172];
     return [3, 105, 161, 185];
   }
-  // Smooth Red -> Yellow -> Emerald NDVI/NDRE ramp (2.5m Super-Resolution)
   const norm = layer === "ndre" ? (val - 0.1) / 0.52 : (val - 0.18) / 0.68;
   const t = Math.min(1, Math.max(0, norm));
   if (t < 0.5) {
@@ -239,7 +251,8 @@ export function buildSuperResHeatmap(
         continue;
       }
       const sp = evalSpatialVigor(lng, lat, soilMoisturePct, dayOffset);
-      const val = layer === "ndwi" ? sp.ndwi : layer === "ndre" ? sp.ndre : sp.ndvi;
+      const val =
+        layer === "lst" ? sp.lstC : layer === "ndwi" ? sp.ndwi : layer === "ndre" ? sp.ndre : sp.ndvi;
       const [r, g, b, a] = colorRamp(layer, val);
       data[off] = r;
       data[off + 1] = g;
@@ -252,10 +265,10 @@ export function buildSuperResHeatmap(
   return {
     dataUrl: canvas.toDataURL("image/png"),
     coordinates: [
-      [minX, maxY], // top-left
-      [maxX, maxY], // top-right
-      [maxX, minY], // bottom-right
-      [minX, minY], // bottom-left
+      [minX, maxY],
+      [maxX, maxY],
+      [maxX, minY],
+      [minX, minY],
     ],
   };
 }
@@ -383,6 +396,8 @@ export function computeOneSoilVraAndRoi(
   const savedDieselUsd = Math.round(savedDieselL * 1.18);
 
   const totalSavedUsd = savedWaterUsd + savedFertUsd + savedDieselUsd;
+  const platformCostUsd = Math.max(100, Math.round(areaHa * 10));
+  const roiPct = Math.round((totalSavedUsd / platformCostUsd) * 100);
 
   return {
     zones,
@@ -398,6 +413,7 @@ export function computeOneSoilVraAndRoi(
       savedDieselUzs: savedDieselUsd * USD_TO_UZS,
       totalSavedUsd,
       totalSavedUzs: totalSavedUsd * USD_TO_UZS,
+      roiPct,
       turnsReducedPct: 22.4,
       abLinesCount,
     },
