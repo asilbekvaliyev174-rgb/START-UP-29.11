@@ -51,6 +51,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { theme, setTheme, region, setRegion } = useDesignSystem();
 
   const isLanding = pathname === "/";
+  if (isLanding) {
+    return <>{children}</>;
+  }
 
   return (
     <div className="flex min-h-screen w-full">
