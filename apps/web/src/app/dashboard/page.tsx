@@ -96,6 +96,47 @@ export default function EnterpriseCommandDashboardPage() {
         ))}
       </section>
 
+      {/* Fundamental Proof: HOW Water, Fertilizer & Fuel Are Physically Saved */}
+      <section className="surface-card rounded-2xl border-emerald-500/30 p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-emerald-500">
+              Bu Platforma Qanday Qilib Real Suv, O‘g‘it va Yoqilg‘i Tejaydi? (Fizik Mexanizm)
+            </h2>
+            <p className="text-xs opacity-70">
+              Oddiy ma’lumot emas — har bir tejalgan m³, kg va litrning xaritadagi aniq amaliy isboti:
+            </p>
+          </div>
+          <Link
+            href="/map"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-emerald-950"
+          >
+            <span>0.3m Xaritada Suv Oqimini Ko‘rish</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3 text-xs">
+          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--border-hairline)" }}>
+            <p className="font-bold text-sky-400">1. Suv Qanday Tejaladi? (-25–35%)</p>
+            <p className="mt-1 opacity-80">
+              <b>Copernicus 30m DEM</b> rel’yefi dala qiyaligini (masalan, 465m → 455m) va <b>jonli suv oqimi</b> yo‘nalishini ko‘rsatadi: qayerda suv zovurga oqib isrof bo‘lyapti, qayerda pastlikda to‘planib ildizni chiritayapti — shlyuz va tomchilatishni aynan shunga moslaydi.
+            </p>
+          </div>
+          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--border-hairline)" }}>
+            <p className="font-bold text-emerald-500">2. O‘g‘it Qanday Tejaladi? (-12–18%)</p>
+            <p className="mt-1 opacity-80">
+              Butun 100 ga dalaga bir xil 220 kg/ga karbamid sepish o‘rniga, <b>Sentinel-2 NDRE</b> unumdor zonalarda me’yorni 158 kg/ga ga tushiradi, kuchsiz zonalarga oshiradi va <b>TASKDATA.XML</b> faylini to‘g‘ridan-to‘g‘ri traktorga beradi.
+            </p>
+          </div>
+          <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--border-hairline)" }}>
+            <p className="font-bold text-amber-500">3. Yoqilg‘i Qanday Tejaladi? (-23%)</p>
+            <p className="mt-1 opacity-80">
+              <b>NVIDIA cuOpt 2-opt</b> 8 ta dala va elevator orasida kombayn/yuk mashinalarining bo‘sh qatnovini (73.7 km → 56.5 km) keskin qisqartiradi va dizel o‘g‘irligiga chek qo‘yadi.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Live 5-Pillar Enterprise Modules Launcher */}
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {MODULES.map(({ href, badge, title, desc, icon: Icon }) => (

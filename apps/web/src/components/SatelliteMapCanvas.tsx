@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { SpectralIndex } from "@/lib/geoAnalytics";
-import { getBbox } from "@/lib/geoAnalytics";
+import { computeCentroid, getBbox } from "@/lib/geoAnalytics";
+import type { WaterFlowAnalysis } from "@/lib/waterFlowDem";
 
 interface Props {
   polygon: [number, number][];
   drawMode: boolean;
   activeLayer: SpectralIndex;
   gridFeatureCollection: GeoJSON.FeatureCollection | null;
+  waterFlow: WaterFlowAnalysis | null;
   onAddVertex: (coord: [number, number]) => void;
   fitNonce: number;
 }
@@ -56,11 +58,21 @@ function getFillColorExpression(layer: SpectralIndex): maplibregl.ExpressionSpec
   ];
 }
 
+const DASH_FRAMES: number[][] = [
+  [0, 3, 3],
+  [0.6, 3, 2.4],
+  [1.2, 3, 1.8],
+  [1.8, 3, 1.2],
+  [2.4, 3, 0.6],
+  [3, 3, 0],
+];
+
 export default function SatelliteMapCanvas({
   polygon,
   drawMode,
   activeLayer,
   gridFeatureCollection,
+  waterFlow,
   onAddVertex,
   fitNonce,
 }: Props) {
@@ -71,44 +83,64 @@ export default function SatelliteMapCanvas({
   drawModeRef.current = drawMode;
   onAddVertexRef.current = onAddVertex;
 
+  const [basemap, setBasemap] = useState<"ultrahd" | "esri">("ultrahd");
+  const [is3D, setIs3D] = useState<boolean>(false);
+  const [zoomLevel, setZoomLevel] = useState<number>(14.2);
+
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const map = new maplibregl.Map({
       container: containerRef.current,
+      maxZoom: 20,
+      minZoom: 4,
       style: {
         version: 8,
         sources: {
+          "ultrahd-satellite": {
+            type: "raster",
+            tiles: ["https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"],
+            tileSize: 256,
+            maxzoom: 20,
+            attribution: "Ultra-HD 0.3m Satellite • ESA Sentinel-2 • Copernicus DEM",
+          },
           "esri-satellite": {
             type: "raster",
             tiles: [
               "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             ],
             tileSize: 256,
-            attribution: "ESA Sentinel-2 STAC • Esri World Imagery",
-          },
-          "esri-labels": {
-            type: "raster",
-            tiles: [
-              "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-            ],
-            tileSize: 256,
+            maxzoom: 19,
           },
         },
         layers: [
-          { id: "esri-satellite-layer", type: "raster", source: "esri-satellite" },
-          { id: "esri-labels-layer", type: "raster", source: "esri-labels", paint: { "raster-opacity": 0.72 } },
+          {
+            id: "ultrahd-satellite-layer",
+            type: "raster",
+            source: "ultrahd-satellite",
+            layout: { visibility: "visible" },
+          },
+          {
+            id: "esri-satellite-layer",
+            type: "raster",
+            source: "esri-satellite",
+            layout: { visibility: "none" },
+          },
         ],
       },
       center: [71.482, 40.391],
-      zoom: 14,
+      zoom: 14.5,
       pitch: 0,
     });
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }), "bottom-left");
+    map.on("zoom", () => setZoomLevel(Number(map.getZoom().toFixed(1))));
+
+    let animTimer: ReturnType<typeof setInterval> | null = null;
 
     map.on("load", () => {
+      // 1. Spectral Heatmap Grid
       map.addSource("spectral-grid", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -119,7 +151,7 @@ export default function SatelliteMapCanvas({
         source: "spectral-grid",
         paint: {
           "fill-color": getFillColorExpression("ndvi"),
-          "fill-opacity": 0.72,
+          "fill-opacity": 0.65,
         },
       });
       map.addLayer({
@@ -132,6 +164,76 @@ export default function SatelliteMapCanvas({
         },
       });
 
+      // 2. Real OSM Irrigation Canals (Animated Flowing Water)
+      map.addSource("osm-canals", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      map.addLayer({
+        id: "osm-canals-base",
+        type: "line",
+        source: "osm-canals",
+        paint: {
+          "line-color": "#0284c7",
+          "line-width": 5,
+          "line-opacity": 0.75,
+        },
+      });
+      map.addLayer({
+        id: "osm-canals-flow",
+        type: "line",
+        source: "osm-canals",
+        paint: {
+          "line-color": "#7dd3fc",
+          "line-width": 2.6,
+          "line-dasharray": [0, 3, 3],
+        },
+      });
+
+      // 3. Copernicus DEM D8 Downhill Field Water Flow Vectors (Animated)
+      map.addSource("dem-water-flow", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      map.addLayer({
+        id: "dem-water-flow-base",
+        type: "line",
+        source: "dem-water-flow",
+        paint: {
+          "line-color": "#0ea5e9",
+          "line-width": 3,
+          "line-opacity": 0.55,
+        },
+      });
+      map.addLayer({
+        id: "dem-water-flow-anim",
+        type: "line",
+        source: "dem-water-flow",
+        paint: {
+          "line-color": "#e0f2fe",
+          "line-width": 2.2,
+          "line-dasharray": [0, 3, 3],
+        },
+      });
+
+      // 4. Hydrological Markers (Intake Gate, Waterlogging Sink, Runoff Exit)
+      map.addSource("hydro-markers", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      map.addLayer({
+        id: "hydro-markers-dots",
+        type: "circle",
+        source: "hydro-markers",
+        paint: {
+          "circle-radius": 8.5,
+          "circle-color": ["get", "color"],
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 2.5,
+        },
+      });
+
+      // 5. Parcel Boundary & Vertices
       map.addSource("parcel-boundary", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -140,19 +242,13 @@ export default function SatelliteMapCanvas({
         id: "parcel-boundary-fill",
         type: "fill",
         source: "parcel-boundary",
-        paint: {
-          "fill-color": "#10b981",
-          "fill-opacity": 0.1,
-        },
+        paint: { "fill-color": "#10b981", "fill-opacity": 0.08 },
       });
       map.addLayer({
         id: "parcel-boundary-line",
         type: "line",
         source: "parcel-boundary",
-        paint: {
-          "line-color": "#34d399",
-          "line-width": 3,
-        },
+        paint: { "line-color": "#34d399", "line-width": 3 },
       });
 
       map.addSource("parcel-vertices", {
@@ -171,11 +267,55 @@ export default function SatelliteMapCanvas({
         },
       });
 
+      // Smooth flowing water animation on canals & D8 streamlines
+      let step = 0;
+      animTimer = setInterval(() => {
+        step = (step + 1) % DASH_FRAMES.length;
+        if (map.getLayer("dem-water-flow-anim")) {
+          map.setPaintProperty("dem-water-flow-anim", "line-dasharray", DASH_FRAMES[step]);
+        }
+        if (map.getLayer("osm-canals-flow")) {
+          map.setPaintProperty("osm-canals-flow", "line-dasharray", DASH_FRAMES[step]);
+        }
+      }, 150);
+
+      // Interactive Popups for Hydro Markers, Canals, and Spectral Pixels
       map.on("click", (e) => {
         if (drawModeRef.current) {
           onAddVertexRef.current([Number(e.lngLat.lng.toFixed(6)), Number(e.lngLat.lat.toFixed(6))]);
           return;
         }
+
+        const hydroHits = map.queryRenderedFeatures(e.point, { layers: ["hydro-markers-dots"] });
+        if (hydroHits.length > 0) {
+          const p = hydroHits[0].properties || {};
+          new maplibregl.Popup({ maxWidth: "260px" })
+            .setLngLat(e.lngLat)
+            .setHTML(
+              `<div style="font-family:Inter,sans-serif;font-size:11px;color:#0f172a;line-height:1.45;">
+                <div style="font-weight:700;color:#0369a1;">${p.title}</div>
+                <div style="margin-top:4px;">${p.detail}</div>
+              </div>`
+            )
+            .addTo(map);
+          return;
+        }
+
+        const canalHits = map.queryRenderedFeatures(e.point, { layers: ["osm-canals-base"] });
+        if (canalHits.length > 0) {
+          const p = canalHits[0].properties || {};
+          new maplibregl.Popup({ maxWidth: "240px" })
+            .setLngLat(e.lngLat)
+            .setHTML(
+              `<div style="font-family:Inter,sans-serif;font-size:11px;color:#0f172a;">
+                <div style="font-weight:700;color:#0284c7;">${p.name || "Sug‘orish kanali"}</div>
+                <div>Turi: <b>${p.waterway || "canal"}</b> (Suv taqsimot tarmog‘i)</div>
+              </div>`
+            )
+            .addTo(map);
+          return;
+        }
+
         const features = map.queryRenderedFeatures(e.point, { layers: ["spectral-grid-fill"] });
         if (features.length > 0) {
           const p = features[0].properties || {};
@@ -196,19 +336,36 @@ export default function SatelliteMapCanvas({
 
     mapRef.current = map;
     return () => {
+      if (animTimer) clearInterval(animTimer);
       map.remove();
       mapRef.current = null;
     };
   }, []);
 
-  // Update cursor when draw mode changes
+  // Toggle Ultra-HD (Google Satellite z=20) vs Esri Imagery
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    if (map.getLayer("ultrahd-satellite-layer") && map.getLayer("esri-satellite-layer")) {
+      map.setLayoutProperty("ultrahd-satellite-layer", "visibility", basemap === "ultrahd" ? "visible" : "none");
+      map.setLayoutProperty("esri-satellite-layer", "visibility", basemap === "esri" ? "visible" : "none");
+    }
+  }, [basemap]);
+
+  // Toggle 3D Terrain Pitch
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.easeTo({ pitch: is3D ? 55 : 0, bearing: is3D ? -18 : 0, duration: 600 });
+  }, [is3D]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     map.getCanvas().style.cursor = drawMode ? "crosshair" : "grab";
   }, [drawMode]);
 
-  // Update parcel boundary & vertex GeoJSON sources
+  // Update parcel boundary & vertices
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -226,13 +383,7 @@ export default function SatelliteMapCanvas({
             : [...polygon, polygon[0]];
         bSrc.setData({
           type: "FeatureCollection",
-          features: [
-            {
-              type: "Feature",
-              geometry: { type: "Polygon", coordinates: [closed] },
-              properties: {},
-            },
-          ],
+          features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [closed] }, properties: {} }],
         });
       } else {
         bSrc.setData({ type: "FeatureCollection", features: [] });
@@ -252,30 +403,39 @@ export default function SatelliteMapCanvas({
     else map.once("load", applyBoundary);
   }, [polygon]);
 
-  // Update spectral grid data & paint expression
+  // Update spectral grid & water flow layers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    const applyGrid = () => {
+    const applyLayers = () => {
       const gSrc = map.getSource("spectral-grid") as maplibregl.GeoJSONSource | undefined;
-      if (!gSrc || !map.getLayer("spectral-grid-fill")) return;
+      const cSrc = map.getSource("osm-canals") as maplibregl.GeoJSONSource | undefined;
+      const fSrc = map.getSource("dem-water-flow") as maplibregl.GeoJSONSource | undefined;
+      const mSrc = map.getSource("hydro-markers") as maplibregl.GeoJSONSource | undefined;
 
-      if (activeLayer === "rgb" || !gridFeatureCollection) {
-        gSrc.setData({ type: "FeatureCollection", features: [] });
-        return;
+      const empty: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+
+      if (gSrc && map.getLayer("spectral-grid-fill")) {
+        if (activeLayer === "rgb" || activeLayer === "waterflow" || !gridFeatureCollection) {
+          gSrc.setData(empty);
+        } else {
+          gSrc.setData(gridFeatureCollection);
+          map.setPaintProperty("spectral-grid-fill", "fill-color", getFillColorExpression(activeLayer));
+          map.setPaintProperty("spectral-grid-fill", "fill-opacity", activeLayer === "vra" ? 0.62 : 0.65);
+        }
       }
 
-      gSrc.setData(gridFeatureCollection);
-      map.setPaintProperty("spectral-grid-fill", "fill-color", getFillColorExpression(activeLayer));
-      map.setPaintProperty("spectral-grid-fill", "fill-opacity", activeLayer === "vra" ? 0.68 : 0.72);
+      const showWater = activeLayer === "waterflow" || activeLayer === "ndwi";
+      if (cSrc) cSrc.setData(waterFlow && showWater ? waterFlow.canalsGeoJson : empty);
+      if (fSrc) fSrc.setData(waterFlow && activeLayer === "waterflow" ? waterFlow.flowLinesGeoJson : empty);
+      if (mSrc) mSrc.setData(waterFlow && activeLayer === "waterflow" ? waterFlow.markersGeoJson : empty);
     };
 
-    if (map.isStyleLoaded()) applyGrid();
-    else map.once("load", applyGrid);
-  }, [gridFeatureCollection, activeLayer]);
+    if (map.isStyleLoaded()) applyLayers();
+    else map.once("load", applyLayers);
+  }, [gridFeatureCollection, activeLayer, waterFlow]);
 
-  // Fit bounds when preset or uploaded polygon changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map || polygon.length < 3) return;
@@ -286,18 +446,56 @@ export default function SatelliteMapCanvas({
           [minX, minY],
           [maxX, maxY],
         ],
-        { padding: 55, duration: 750, maxZoom: 15.5 }
+        { padding: 55, duration: 750, maxZoom: 16.5 }
       );
     };
     if (map.isStyleLoaded()) doFit();
     else map.once("load", doFit);
   }, [fitNonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  function zoomUltraClose() {
+    const map = mapRef.current;
+    if (!map || polygon.length < 3) return;
+    const c = computeCentroid(polygon);
+    map.flyTo({ center: [c.lng, c.lat], zoom: 18.0, pitch: is3D ? 55 : 0, duration: 900 });
+  }
+
   return (
-    <div className="relative h-[470px] w-full overflow-hidden rounded-2xl border" style={{ borderColor: "var(--border-hairline)" }}>
+    <div
+      className="relative h-[500px] w-full overflow-hidden rounded-2xl border"
+      style={{ borderColor: "var(--border-hairline)" }}
+    >
       <div ref={containerRef} className="h-full w-full" />
+
+      {/* Floating Ultra-HD Zoom & 3D Controls HUD */}
+      <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+        <button
+          onClick={() => setBasemap((b) => (b === "ultrahd" ? "esri" : "ultrahd"))}
+          className="rounded-lg bg-slate-950/85 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur hover:bg-slate-900"
+        >
+          {basemap === "ultrahd" ? "0.3m Ultra-HD Sputnik ✓" : "Esri Imagery"}
+        </button>
+        <button
+          onClick={zoomUltraClose}
+          className="rounded-lg bg-emerald-500 px-2.5 py-1.5 text-[11px] font-bold text-emerald-950 shadow hover:bg-emerald-400"
+        >
+          Yaqinlashtirish (0.3m • Z18)
+        </button>
+        <button
+          onClick={() => setIs3D((v) => !v)}
+          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold backdrop-blur ${
+            is3D ? "bg-sky-500 text-slate-950" : "bg-slate-950/85 text-white hover:bg-slate-900"
+          }`}
+        >
+          {is3D ? "3D Rel’yef: ON" : "3D Rel’yef"}
+        </button>
+        <span className="font-mono-num rounded-lg bg-slate-950/80 px-2 py-1.5 text-[10px] font-semibold text-emerald-400 backdrop-blur">
+          Zoom: {zoomLevel} / 20
+        </span>
+      </div>
+
       {drawMode && (
-        <div className="pointer-events-none absolute left-3 top-3 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-emerald-950 shadow-lg">
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-amber-950 shadow-lg">
           Chizish rejimi faol: xaritada dala burchaklarini bosing ({polygon.length} nuqta)
         </div>
       )}

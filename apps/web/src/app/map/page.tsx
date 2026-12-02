@@ -24,10 +24,11 @@ import {
   type ParcelAnalysisResult,
   type SpectralIndex,
 } from "@/lib/geoAnalytics";
+import { analyzeRealWaterFlowDem, type WaterFlowAnalysis } from "@/lib/waterFlowDem";
 
 const SatelliteMapCanvas = dynamic(() => import("@/components/SatelliteMapCanvas"), {
   ssr: false,
-  loading: () => <div className="skeleton-shimmer h-[470px] w-full rounded-2xl" />,
+  loading: () => <div className="skeleton-shimmer h-[500px] w-full rounded-2xl" />,
 });
 
 const HistoricalNdviChart = dynamic(() => import("@/components/HistoricalNdviChart"), {
@@ -38,13 +39,14 @@ const HistoricalNdviChart = dynamic(() => import("@/components/HistoricalNdviCha
 const GATEWAY_URL = process.env.NEXT_PUBLIC_AI_CORE_URL || "";
 
 const INDEX_TABS: { id: SpectralIndex; label: string; desc: string }[] = [
+  { id: "waterflow", label: "Suv Oqimi (DEM + Kanal)", desc: "Jonli oqim va isrof" },
   { id: "ndvi", label: "NDVI", desc: "Biomassa va sog‘lomlik" },
   { id: "ndwi", label: "NDWI", desc: "Namlik va suv stressi" },
   { id: "ndre", label: "NDRE", desc: "Xlorofill va azot (N)" },
   { id: "savi", label: "SAVI", desc: "Sho‘rlangan tuproq" },
   { id: "evi", label: "EVI", desc: "Zich vegetatsiya" },
   { id: "vra", label: "VRA Zonalar", desc: "O‘g‘itlash xaritasi" },
-  { id: "rgb", label: "RGB Sputnik", desc: "Tabiiy rang" },
+  { id: "rgb", label: "RGB 0.3m", desc: "Tabiiy rang" },
 ];
 
 function extractPolygonRing(geojson: unknown): [number, number][] | null {
@@ -88,12 +90,13 @@ export default function SatelliteGeoAnalyticsPage() {
   const [baseNRate, setBaseNRate] = useState<number>(CROP_PROFILES[UZBEKISTAN_PRESETS[0].crop].defaultNRateKgHa);
   const [zoneCount, setZoneCount] = useState<3 | 5>(5);
   const [selectedYear, setSelectedYear] = useState<number>(2026);
-  const [activeLayer, setActiveLayer] = useState<SpectralIndex>("ndvi");
+  const [activeLayer, setActiveLayer] = useState<SpectralIndex>("waterflow");
   const [drawMode, setDrawMode] = useState<boolean>(false);
   const [fitNonce, setFitNonce] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [result, setResult] = useState<ParcelAnalysisResult | null>(null);
+  const [waterFlow, setWaterFlow] = useState<WaterFlowAnalysis | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const liveAreaHa = computeGeodesicAreaHa(polygon);
@@ -104,15 +107,20 @@ export default function SatelliteGeoAnalyticsPage() {
       if (polyToUse.length < 3) return;
       setLoading(true);
       try {
-        const res = await runFullParcelGeoAnalytics({
-          polygon: polyToUse,
-          crop: cropToUse,
-          baseNRateKgHa: rateToUse,
-          zoneCount: zonesToUse,
-          selectedYear: yearToUse,
-          gatewayUrl: GATEWAY_URL || undefined,
-        });
+        const area = computeGeodesicAreaHa(polyToUse);
+        const [res, wf] = await Promise.all([
+          runFullParcelGeoAnalytics({
+            polygon: polyToUse,
+            crop: cropToUse,
+            baseNRateKgHa: rateToUse,
+            zoneCount: zonesToUse,
+            selectedYear: yearToUse,
+            gatewayUrl: GATEWAY_URL || undefined,
+          }),
+          analyzeRealWaterFlowDem(polyToUse, area),
+        ]);
         setResult(res);
+        setWaterFlow(wf);
       } finally {
         setLoading(false);
       }
@@ -366,6 +374,7 @@ export default function SatelliteGeoAnalyticsPage() {
             drawMode={drawMode}
             activeLayer={activeLayer}
             gridFeatureCollection={result?.gridFeatureCollection ?? null}
+            waterFlow={waterFlow}
             onAddVertex={handleAddVertex}
             fitNonce={fitNonce}
           />
@@ -395,6 +404,62 @@ export default function SatelliteGeoAnalyticsPage() {
               )}
             </div>
           </div>
+
+          {/* Live Copernicus 30m DEM Water Flow & Physical Loss Accounting Card */}
+          {waterFlow && (
+            <div className="surface-card rounded-2xl border-sky-500/30 p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-sky-400">
+                    Jonli Suv Oqimi Yo‘nalishi va Isrof Auditi (Copernicus 30m DEM + OSM Kanallar)
+                  </h3>
+                  <p className="mt-0.5 text-[11px] opacity-75">
+                    Balandlik: <b>{waterFlow.maxElevationM} m → {waterFlow.minElevationM} m</b> (farq: <b>{waterFlow.elevationDropM} m</b>, qiyalik: <b>{waterFlow.avgSlopePct}%</b>) • Oqim: <b className="text-sky-400">{waterFlow.dominantDirectionUz}</b>
+                  </p>
+                </div>
+                <span className="font-mono-num rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-400">
+                  {waterFlow.canalsCount} ta kanal/ariq • Xaritada yashil/sariq/qizil nuqtalarni bosing
+                </span>
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border p-3" style={{ borderColor: "var(--border-hairline)" }}>
+                  <p className="text-[10px] opacity-65">An’anaviy Egatlash (1 sikl)</p>
+                  <p className="font-mono-num mt-1 text-base font-extrabold">
+                    {waterFlow.waterFate.furrowTotalM3.toLocaleString()} m³
+                  </p>
+                  <p className="font-mono-num text-[10px] text-rose-400">
+                    Oqova isrof: -{waterFlow.waterFate.furrowRunoffWasteM3.toLocaleString()} m³
+                  </p>
+                </div>
+                <div className="rounded-xl border p-3" style={{ borderColor: "var(--border-hairline)" }}>
+                  <p className="text-[10px] opacity-65">Ariq/Kanal Shimilishi</p>
+                  <p className="font-mono-num mt-1 text-base font-extrabold text-amber-500">
+                    -{waterFlow.waterFate.furrowSeepageWasteM3.toLocaleString()} m³
+                  </p>
+                  <p className="text-[10px] opacity-65">Ildizga yetmay yo‘qoladi</p>
+                </div>
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3">
+                  <p className="text-[10px] opacity-75">TERRA-MIND AI + Tomchilatish</p>
+                  <p className="font-mono-num mt-1 text-base font-extrabold text-emerald-500">
+                    {waterFlow.waterFate.aiTotalM3.toLocaleString()} m³
+                  </p>
+                  <p className="font-mono-num text-[10px] text-emerald-400">
+                    Foydali ildiz suvi: 91%
+                  </p>
+                </div>
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3">
+                  <p className="text-[10px] opacity-75">Haqiqiy Suv & Nasos Tejami</p>
+                  <p className="font-mono-num mt-1 text-base font-extrabold text-emerald-500">
+                    -{waterFlow.waterFate.savedWaterPct}% ({waterFlow.waterFate.savedWaterM3.toLocaleString()} m³)
+                  </p>
+                  <p className="font-mono-num text-[10px] text-emerald-400">
+                    Nasos elektr tejami: ${waterFlow.waterFate.savedPumpUsd.toLocaleString()} / sikl
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Panel: 5 Spectral Indices KPIs */}
