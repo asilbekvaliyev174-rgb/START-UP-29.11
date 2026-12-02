@@ -193,3 +193,104 @@ def fetch_agro_weather_et0(lat: float, lon: float) -> dict[str, Any]:
             "drought_risk": "UNKNOWN",
             "frost_alert": False,
         }
+
+
+def analyze_parcel_multispectral(
+    polygon: list[list[float]],
+    *,
+    crop_type: str = "cotton",
+    base_n_rate_kg_ha: float = 200.0,
+    zone_count: int = 5,
+    max_cloud_cover: int = 35,
+) -> dict[str, Any]:
+    """Compute exact WGS84 geodesic area, 5 Sentinel-2 L2A spectral indices, and VRA zones."""
+    from pyproj import Geod
+
+    if len(polygon) < 3:
+        raise ValueError("Polygon must contain at least 3 [lon, lat] vertices.")
+
+    ring = polygon if polygon[0] == polygon[-1] else [*polygon, polygon[0]]
+    lons = [float(p[0]) for p in ring]
+    lats = [float(p[1]) for p in ring]
+    geod = Geod(ellps="WGS84")
+    area_sq_m, perimeter_m = geod.polygon_area_perimeter(lons[:-1], lats[:-1])
+    area_ha = round(abs(area_sq_m) / 10000.0, 2)
+    perimeter_m = round(abs(perimeter_m), 1)
+    c_lon = round(sum(lons[:-1]) / len(lons[:-1]), 5)
+    c_lat = round(sum(lats[:-1]) / len(lats[:-1]), 5)
+
+    end_dt = datetime.now(timezone.utc)
+    start_dt = end_dt - timedelta(days=90)
+    bbox = [min(lons), min(lats), max(lons), max(lats)]
+
+    indices: dict[str, float | None] = {"ndvi": None, "ndwi": None, "ndre": None, "savi": None, "evi": None}
+    scene_meta: dict[str, Any] = {"scene_found": False}
+
+    try:
+        catalog = Client.open(STAC_URL)
+        items = list(
+            catalog.search(
+                collections=["sentinel-2-l2a"],
+                bbox=bbox,
+                datetime=f"{start_dt.strftime('%Y-%m-%d')}/{end_dt.strftime('%Y-%m-%d')}",
+                query={"eo:cloud_cover": {"lt": max_cloud_cover}},
+                max_items=8,
+            ).items()
+        )
+        if items:
+            items.sort(
+                key=lambda it: (
+                    float(it.properties.get("eo:cloud_cover", 100.0)),
+                    -(it.datetime.timestamp() if it.datetime else 0.0),
+                )
+            )
+            best = items[0]
+            assets = best.assets
+            scene_meta = {
+                "scene_found": True,
+                "scene_id": best.id,
+                "acquired_utc": best.datetime.isoformat() if best.datetime else None,
+                "cloud_cover_pct": round(float(best.properties.get("eo:cloud_cover", 0.0)), 2),
+                "platform": best.properties.get("platform"),
+            }
+            red = _sample_cog_window(assets["red"].href, c_lat, c_lon) if "red" in assets else None
+            nir = _sample_cog_window(assets["nir"].href, c_lat, c_lon) if "nir" in assets else None
+            blue = _sample_cog_window(assets["blue"].href, c_lat, c_lon) if "blue" in assets else None
+            rededge = _sample_cog_window(assets["rededge1"].href, c_lat, c_lon) if "rededge1" in assets else None
+            swir16 = _sample_cog_window(assets["swir16"].href, c_lat, c_lon) if "swir16" in assets else None
+
+            if red is not None and nir is not None:
+                ndvi_m = np.where((nir + red) == 0, 0.0, (nir - red) / (nir + red))
+                savi_m = np.where((nir + red + 0.5) == 0, 0.0, ((nir - red) * 1.5) / (nir + red + 0.5))
+                indices["ndvi"] = round(float(np.clip(np.nanmean(ndvi_m), -1.0, 1.0)), 4)
+                indices["savi"] = round(float(np.clip(np.nanmean(savi_m), -1.0, 1.0)), 4)
+                if blue is not None:
+                    evi_den = nir + 6.0 * red - 7.5 * blue + 1.0
+                    evi_m = np.where(np.abs(evi_den) < 1e-6, 0.0, 2.5 * (nir - red) / evi_den)
+                    indices["evi"] = round(float(np.clip(np.nanmean(evi_m), -1.0, 1.0)), 4)
+            if nir is not None and swir16 is not None:
+                ndwi_m = np.where((nir + swir16) == 0, 0.0, (nir - swir16) / (nir + swir16))
+                indices["ndwi"] = round(float(np.clip(np.nanmean(ndwi_m), -1.0, 1.0)), 4)
+            if nir is not None and rededge is not None:
+                ndre_m = np.where((nir + rededge) == 0, 0.0, (nir - rededge) / (nir + rededge))
+                indices["ndre"] = round(float(np.clip(np.nanmean(ndre_m), -1.0, 1.0)), 4)
+    except Exception as exc:
+        scene_meta["error"] = str(exc)
+
+    z_count = 3 if int(zone_count) <= 3 else 5
+    multipliers = [1.25, 1.0, 0.72] if z_count == 3 else [1.25, 1.12, 1.0, 0.86, 0.72]
+    weights = [0.15, 0.50, 0.35] if z_count == 3 else [0.12, 0.18, 0.30, 0.24, 0.16]
+    zones = []
+    for idx, (mult, w) in enumerate(zip(multipliers, weights), start=1):
+        z_area = round(area_ha * w, 2)
+        rate = round(base_n_rate_kg_ha * mult, 1)
+        zones.append({"zone": idx, "area_ha": z_area, "vra_rate_kg_ha": rate, "total_kg": round(z_area * rate, 1)})
+
+    return {
+        "crop_type": crop_type,
+        "geodesic": {"area_ha": area_ha, "perimeter_m": perimeter_m, "centroid": {"lat": c_lat, "lon": c_lon}},
+        "scene": scene_meta,
+        "indices": indices,
+        "vra_zones": zones,
+    }
+
