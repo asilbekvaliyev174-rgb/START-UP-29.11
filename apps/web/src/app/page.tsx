@@ -134,6 +134,7 @@ const LAYER_OPTIONS: { id: OneSoilLayer; label: string }[] = [
   { id: "ndvi", label: "NDVI" },
   { id: "ndre", label: "NDRE" },
   { id: "ndwi", label: "NDWI" },
+  { id: "lst", label: "LST Thermal" },
   { id: "waterflow", label: "Suv Oqimi" },
   { id: "vra", label: "VRA" },
   { id: "ablines", label: "AB-Lines" },
@@ -620,7 +621,12 @@ export default function MapFirstGlassWorkspace() {
 
             {/* Live ROI Card */}
             <div className="mt-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">{t.roiTitle}</p>
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">{t.roiTitle}</p>
+                <span className="font-mono-num rounded-md bg-emerald-500 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+                  ROI +{roi.roiPct}%
+                </span>
+              </div>
               <p className="font-mono-num mt-1 text-xl font-black text-emerald-400">
                 {(roi.totalSavedUzs / 1_000_000).toFixed(1)} mln so‘m
               </p>
@@ -679,8 +685,8 @@ export default function MapFirstGlassWorkspace() {
                 <p className="mt-1 text-slate-200">
                   {waterFlow.maxElevationM} m → {waterFlow.minElevationM} m • <b>{waterFlow.dominantDirectionUz}</b>
                 </p>
-                <p className="mt-0.5 text-[10px] text-rose-300">
-                  Qizil pin: Suv to‘planish xavfi / Ariqni to‘sish tavsiya etiladi
+                <p className="mt-1 rounded-lg bg-rose-500/20 px-2 py-1 text-[10px] font-semibold text-rose-200">
+                  Ariqni qizil nuqtadan to‘sing — <b>{waterFlow.waterFate.savedWaterPct}% suv tejaladi</b>
                 </p>
               </div>
             )}
